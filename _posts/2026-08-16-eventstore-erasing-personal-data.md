@@ -116,6 +116,7 @@ report.keysShredded();       // 2
 report.shreddedKeys();       // [k-7f2a91c4, k-19be03aa]
 report.categoriesErased();   // [default, marketing]
 report.categories();         // one ErasureReport per category that held live keys, each with its shreddedAt
+report.detachedValuesErased(); // values deleted from beside the events; 0 where none are kept there
 report.isNoop();             // false
 ```
 
@@ -133,7 +134,7 @@ Ledgers still reconcile, correlation still works, and the audit trail still hold
 
 **`ErasureReason` is not optional and may not be blank.** Shredding leaves the events untouched, so the key store row is the *only* record that an erasure happened, when, and on whose authority. Article 17 makes the erasure the obligation; the accountability principle of Article 5(2) is what makes the record worth keeping. Write something a data protection officer could act on, not `"erased"`.
 
-**Erasure is idempotent.** A subject holding no keys — never appended for, or erased already — reports `isNoop()` rather than failing.
+**Erasure is idempotent.** A subject holding no keys and no [detached values](#where-the-ciphertext-is-kept-embedded-or-detached) — never appended for, or erased already — reports `isNoop()` rather than failing.
 
 **Erasure is observed**, with the reason, when the store has an [observer](/posts/eventstore-observability-micrometer-prometheus-grafana/): an `Observation.Erase` that completes with the number of keys shredded and the categories erased.
 
@@ -216,6 +217,53 @@ The storage never seals or unseals anything itself, which is what keeps raw read
 
 Pair a file-backed store with a file-backed key store, or the events outlive the keys and, after a restart, every read of a protected value throws a `ShreddingException` naming a key the store never held.
 
+## Where the Ciphertext Is Kept: Embedded or Detached
+
+Destroying a key makes a value unreadable everywhere a copy of it went. The ciphertext itself stays where it was written, and by default that is inside the event's payload, which is never rewritten. A deployment that wants the ciphertext **gone** from the live storage after an erasure, and not only unreadable, keeps it beside the event instead. That is a storage setting, `ShreddableValuePlacement`, on every storage builder:
+
+```java
+// PostgreSQL — the ciphertext in <prefix>detached_values, inserted by the event's own statement
+EventStore store = PostgresEventStorage.newBuilder()
+        .prefix("acme_")
+        .shredding()
+        .shreddableValuePlacement(ShreddableValuePlacement.DETACHED)
+        .buildStore();
+
+// in-memory — a map beside the log
+EventStore store = InMemoryEventStorage.newBuilder()
+        .shredding(new InMemoryShreddingKeyStore())
+        .shreddableValuePlacement(ShreddableValuePlacement.DETACHED)
+        .buildStore();
+
+// file-persisted in-memory — one file per value under detached-values/
+EventStore store = InMemoryFsEventStorage.newBuilder()
+        .directory(directory)
+        .shredding(new InMemoryFsShreddingKeyStore(directory))
+        .shreddableValuePlacement(ShreddableValuePlacement.DETACHED)
+        .buildStore();
+```
+
+`ShreddableValuePlacement` is nested in `EventStorage` (`org.sliceworkz.eventstore.spi`). The two values:
+
+| | the payload holds | an erasure |
+|---|---|---|
+| `EMBEDDED` (default) | the whole envelope, ciphertext included | destroys the keys; the ciphertext stays in the payload, unreadable |
+| `DETACHED` | the envelope's label and a reference; the ciphertext is written beside the event | destroys the keys, **then deletes the values** |
+
+Either way the value is encrypted under its subject's key, so everything else on this page — categories, `Withheld`, the audit, the key cache — holds unchanged, and the copies already in the write-ahead log, on a replica or in a backup are covered by the destroyed key exactly as with embedded values.
+
+- **The setting moves sealed values only.** Personal data in a plain field, a tag or a subject id is not sealed, so no placement moves it.
+- **The storage converts at its boundary, and nothing above it knows.** It detaches on `append` and `importEvents`, and puts the ciphertext back in its envelope on every read. Streams, the serde, the codec, raw streams, the importer and the event modeling framework see the embedded form whichever way an event was written.
+- **The setting decides writes only; a storage reads both forms.** Switching a storage from one to the other needs no migration and rewrites nothing. A store that was switched holds both, which is its ordinary state: its embedded events stay readable, and so do its detached ones after switching back.
+- **A value is written in the same transaction as its event.** On PostgreSQL the event's own statement inserts it, and only when the event was inserted, so a conflicting append or a swallowed retry leaves no value behind. The file-backed store writes the value files before the event files, and at start removes any value no stored event refers to.
+- **Keys and values sit in separate tables.** A value row holds no key material and a key row no ciphertext, so a dump of either decrypts nothing and the two can be granted differently.
+- **Erasure is two steps, keys first.** `erase` and `eraseCategory` destroy the keys through the codec, then delete the values through `EventStorage.eraseDetachedValues(type, id, category)`. Values are deleted **by subject**, whatever key they were sealed under. The two steps cannot share a transaction, since the keys may live outside the database. Keys go first, so a failure in between leaves ciphertext nobody can decrypt, and repeating the erasure finishes the deletion. A storage set to embed still deletes values it detached before it was switched.
+- **A value whose ciphertext is gone is judged by its key**, through `ShreddingCodec.openWithoutCiphertext`: `Shredded` when its key is erased, `Withheld` when this reader may not resolve the key, and a `ShreddingException` when the key is still live. A value missing under a live key is data loss or an incomplete import, never an erasure.
+- **An append racing an erasure of the same subject is accepted.** Its value is sealed under a fresh, live key, so it is new data, erased by the next erasure of that subject.
+- **It costs on read, not on write.** Appends are unchanged within their error bars. A read of a page holding detached values pays one lookup on PostgreSQL and the rewrite of each payload, about 7 µs per event: measured on a 500-event page, 5.3 → 8.8 ms on PostgreSQL and 3.0 → 4.9 ms in memory.
+
+On PostgreSQL, `ENSURE` creates `<prefix>detached_values` whatever the setting. A `VALIDATE` or `NONE` deployment set to detach needs the table created first, and refuses to start without it, naming it — see [Database Privileges](/posts/eventstore-configuring-postgresql-storage/#database-privileges).
+
 ## The Two Seams
 
 The shipped default is `AesGcmShreddingCodec` — AES-256-GCM, a random 96-bit IV per value, with the envelope metadata bound as additional authenticated data — over a `ShreddingKeyStore`. There are two places to substitute your own implementation, and which one you pick decides whether key material ever enters your JVM.
@@ -237,7 +285,7 @@ PostgresEventStorage.newBuilder().shredding(myHsmCodec).buildStore();        // 
 - **`shred(subject, reason)` is idempotent** and returns what it actually destroyed. **`shredAllCategories(type, id, reason)`** is the whole-person erasure; its default throws `UnsupportedOperationException`, so a key store that does not implement it is told, rather than made to erase one category and report success.
 - **Key material is never resurrected.** Destroying a key means the bytes are gone — but keep the row, with the material nulled and the reason and timestamp stamped, so the erasure stays auditable and the key id keeps resolving to *erased* rather than to *unknown*.
 
-The outer seam mirrors it: `ShreddingCodec.open(sealed)` answers `Unsealed.Plaintext`, `Unsealed.Erased` or `Unsealed.Withheld`, and throws otherwise. The refusal carries the same name on the key store, the codec and the value, so one word follows a refused key from the key store to the reader.
+The outer seam mirrors it: `ShreddingCodec.open(sealed)` answers `Unsealed.Plaintext`, `Unsealed.Erased` or `Unsealed.Withheld`, and throws otherwise. The refusal carries the same name on the key store, the codec and the value, so one word follows a refused key from the key store to the reader. A codec also judges a [detached value](#where-the-ciphertext-is-kept-embedded-or-detached) whose ciphertext the storage no longer holds, through `openWithoutCiphertext(alg, key, subject)`: erased, withheld, or a throw when the key is live. Its default throws, so a codec of your own that does not implement it fails loudly on such a value rather than calling it erased.
 
 ### A Key Is Committed Before the Event Sealed Under It
 
@@ -310,6 +358,18 @@ for ( KeyRecord key : audit.keys(KeyAuditQuery.all().onlyShredded()) ) {
 - **Which *events* hold data under a key is not answered here** — the key store has never seen an event. That is the `dek:` tag query above.
 - **It is optional, like leases.** A key store fronting a KMS that cannot enumerate returns empty from `audit()` and callers do without. All three shipped key stores implement it.
 
+**What a storage keeps beside its events is audited the same way**, counted and never handed out. Where values are [detached](#where-the-ciphertext-is-kept-embedded-or-detached), the key audit says a key was destroyed and this one says whether ciphertext is still held under it, which is what tells a finished erasure from one that stopped after the keys:
+
+```java
+DetachedValueAudit values = storage.detachedValueAudit().orElseThrow();
+
+values.categories();                                        // per category: subjects and values held
+values.valuesSealedUnder(List.of(
+        new DetachedValueAudit.SealedUnder(subject, keyId)));  // per key: how many values are still held
+```
+
+A destroyed key with values still held under it is an erasure to repeat. Values are counted per key rather than per subject because a subject erased and then provided again holds values under a new key; counted per subject, a finished erasure would look unfinished. The audit reports what the storage holds, not how it is set: a storage that never detached a value reports nothing, and a switched one reports what it detached before. Like the key audit, it is empty for a storage that cannot report, so silence never reads as "holds nothing". All three shipped storages implement it.
+
 ## Rotation Only Ever Applies Forward
 
 There is deliberately **no** way to rotate a live key and re-seal what it protects. Re-sealing means rewriting stored events, which is the one thing this design exists to avoid: events staying byte-identical is exactly what makes destroying a key reach every copy of them — write-ahead logs, replicas, backups — with nothing to chase. A re-seal would have to reach all of those too, and would not.
@@ -348,7 +408,7 @@ A protected value is stored as a JSON object in place of the value, inside the o
           "ct":  "8Kd2vRhT…" }
 ```
 
-It carries everything needed to decrypt the value later except the key itself, and everything needed to describe it honestly once the key is gone. The subject sits in the clear alongside the ciphertext, which is safe only because a subject id is required to be pseudonymous — and it is what lets a shredded value still say *whose* data it was with no key-store lookup.
+It carries everything needed to decrypt the value later except the key itself, and everything needed to describe it honestly once the key is gone. On a storage that [detaches](#where-the-ciphertext-is-kept-embedded-or-detached) the payload keeps the label and a reference in place of `iv` and `ct` — `{alg, dek, sub, ref}` — and the storage puts the ciphertext back on every read, so a reader, a raw stream and an import all see the form above. The subject sits in the clear alongside the ciphertext, which is safe only because a subject id is required to be pseudonymous — and it is what lets a shredded value still say *whose* data it was with no key-store lookup.
 
 The IV must be unique per value under a given key, and must never be derived from the event's position: one key protects many events.
 
@@ -441,7 +501,7 @@ class MyShreddingTest extends AbstractEventStoreTest {
 
 `eventStoreWithShredding(ShreddingCodec)` takes a whole codec — a withholding or restricted one, for entitlement tests. `eventStoreWithShredding(ShreddingKeyStore)` takes a key store of your choosing — for asserting what an erasure recorded, or for standing in a key store that fails, to check that an outage is not reported as an erasure. A custom backend supplies its own by overriding `EventStoreBackend.shreddingKeyStore(EventStorage)`; the default is in-memory, which every backend can use.
 
-The TCK's `ShreddableEventDataTest` pins the whole contract per backend: the two-subject erasure, collections, the validating record, category independence and the whole-person erasure across every category, idempotent erasure and the fresh key afterwards, the `dek:` tags, the audit view, reader entitlement — and, load-bearing, that an unreachable key store, or one asked for a key it never held, throws instead of reporting the data as erased. See [Testing](/posts/eventstore-testing/).
+The TCK's `ShreddableEventDataTest` pins the whole contract per backend: the two-subject erasure, collections, the validating record, category independence and the whole-person erasure across every category, idempotent erasure and the fresh key afterwards, the `dek:` tags, the audit view, reader entitlement — and, load-bearing, that an unreachable key store, or one asked for a key it never held, throws instead of reporting the data as erased. `DetachedShreddableEventDataTest` runs the same contract on a storage that detaches, and `DetachedPersonalDataTest` pins what is particular to it: the values deleted by an erasure, the value audit, a store switched between the two settings and back, and imports between storages set differently. A test gets a detaching storage by overriding `storageOptions()` to return `StorageOptions.defaults().withShreddableValuePlacement(ShreddableValuePlacement.DETACHED)`. See [Testing](/posts/eventstore-testing/).
 
 ## Generating a Data Register
 

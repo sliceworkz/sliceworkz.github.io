@@ -142,6 +142,27 @@ long priority = runningInPreferredZone() ? 10 : 0;
 
 Without a step-down, a takeover still happens — it just waits out the ttl or a voluntary release.
 
+## Many Leases in One Call
+
+An instance usually contends for more than one lease — one per processor it runs. `requestLeases(...)` asks for several in one call, and answers each request exactly as `requestLease(...)` would have answered it alone, in the order of the requests:
+
+```java
+List<LeaseResponse> responses = storage.requestLeases(List.of(
+        new LeaseRequest("order-dispatcher",  me, priority, TTL),
+        new LeaseRequest("invoice-projector", me, priority, TTL),
+        new LeaseRequest("reminder-sender",   me, priority, TTL)));
+
+for ( LeaseResponse response : responses ) {
+    // one answer per request, read exactly as above
+}
+```
+
+- **What it buys is the round trip.** An instance renewing a dozen leases every heartbeat makes one call holding one connection, where a dozen calls at once would take a dozen connections from a pool the application shares, and a dozen calls one after the other would each wait on the last.
+- **A batch is answered whole or not at all.** A failure on any request fails the call, and PostgreSQL writes the batch in one transaction, storing none of it. Treat a failed batch as no answer for every lease in it.
+- **Each lease once.** A batch naming a lease twice, or holding a null, is refused with `IllegalArgumentException` before anything is asked: the second request would renew what the first had just acquired. An empty batch asks nothing and answers an empty list.
+- **On PostgreSQL the per-lease locks are taken in a fixed order**, so two batches naming the same leases in opposite orders cannot deadlock. The cost of one transaction is that a lease whose lock is held by a stalled session holds up the whole batch, up to the storage's `lockTimeout`, and then fails every lease in it.
+- **A backend that does not implement it still answers it**: the default calls `requestLease(...)` once per request, in order — correct, only slower.
+
 ## Releasing
 
 ```java
@@ -183,7 +204,7 @@ Like bookmarks, leases are addressed globally by name, so the list spans the who
 
 ## Backend Support
 
-The lease methods are **optional** on the SPI: their defaults throw `UnsupportedOperationException`, and the TCK gates its lease scenarios on `Capability.LEASE` so a backend that does not implement leases skips them rather than failing them. See [Testing](/posts/eventstore-testing/#capabilities).
+The lease methods are **optional** on the SPI: the defaults of `requestLease`, `releaseLease` and `getLeases` throw `UnsupportedOperationException` (and so does `requestLeases`, which calls `requestLease`), and the TCK gates its lease scenarios on `Capability.LEASE` so a backend that does not implement leases skips them rather than failing them. See [Testing](/posts/eventstore-testing/#capabilities).
 
 | Backend | Leases |
 |---|---|

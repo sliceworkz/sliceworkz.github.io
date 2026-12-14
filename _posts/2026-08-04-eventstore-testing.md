@@ -256,20 +256,21 @@ public class MyBackend implements EventStoreBackend {
         return MyEventStorage.newBuilder()
             .prefix(options.prefix())
             .resultLimit(options.resultLimit())
+            .shreddableValuePlacement(options.placement())
             .build();
     }
 
     @Override
     public boolean supports ( Capability capability ) {
         return switch ( capability ) {                        // exhaustive on purpose
-            case TABLE_PREFIX, RESULT_LIMIT, LEASE -> true;
-            case IMPORT, RAW_STORAGE_ACCESS        -> false;  // importEvents not implemented
+            case TABLE_PREFIX, RESULT_LIMIT, LEASE  -> true;
+            case IMPORT, RAW_STORAGE_ACCESS, REOPEN -> false; // importEvents not implemented
         };
     }
 }
 ```
 
-The default implementation of `supports` is an exhaustive `switch` too, and that is deliberate: adding a capability to the enum breaks compilation in every backend that overrides it the same way, forcing a decision rather than letting a backend claim support it does not have. Capabilities whose SPI methods default to throwing are `false` by default (`LEASE`), so a backend that does not implement them *skips* those scenarios instead of failing them.
+The default implementation of `supports` is an exhaustive `switch` too, and that is deliberate: adding a capability to the enum breaks compilation in every backend that overrides it the same way, forcing a decision rather than letting a backend claim support it does not have. Capabilities whose SPI methods default to throwing are `false` by default (`LEASE`, `REOPEN`), so a backend that does not implement them *skips* those scenarios instead of failing them.
 
 Backends are discovered with the `ServiceLoader`, so register it:
 
@@ -309,9 +310,9 @@ The TCK scenarios are main classes of the testing module, not test classes of yo
 </plugin>
 ```
 
-Every scenario now runs against your backend. Among what it pins down: basic append and query semantics, tag round-tripping over the full legal character set, the `notAfter` read bound (`NotAfterBoundaryTest`), per-item `after`/`until` bounds and how a union of differently bounded items reads (`ItemBoundsTest`), query limits and paging (`EventPageTest`), `head()` (`HeadTest`), the stream scope each wildcard reads (`StreamScopeTest`), raw streams, sealed-interface type filters, `@EventName`, upcast chains, event timestamps as instants, concurrent optimistic locking, idempotent batches at the stream and the SPI level, payloads that are not JSON documents, append-notification granularity, subscription and storage lifecycle — including that a stream whose last subscription closed becomes unreachable — serde failure reporting, bookmark rejection of a reference the store never stored and bookmarks answered with the store's own coordinates — for the read position as for the reference — per-batch projector durability, how a projector keeps its read position (`ProjectorReadPositionTest`), what each operation reports to an observer (`ObservationTest`), crypto-shredding and reader entitlement against your own key store, and — where supported — importing and leases.
+Every scenario now runs against your backend. Among what it pins down: basic append and query semantics, tag round-tripping over the full legal character set, the `notAfter` read bound (`NotAfterBoundaryTest`), per-item `after`/`until` bounds and how a union of differently bounded items reads (`ItemBoundsTest`), query limits and paging (`EventPageTest`), `head()` (`HeadTest`), the stream scope each wildcard reads (`StreamScopeTest`), raw streams, sealed-interface type filters, `@EventName`, upcast chains, event timestamps as instants, concurrent optimistic locking, idempotent batches at the stream and the SPI level, payloads that are not JSON documents, append-notification granularity, subscription and storage lifecycle — including that a stream whose last subscription closed becomes unreachable — serde failure reporting, bookmark rejection of a reference the store never stored and bookmarks answered with the store's own coordinates — for the read position as for the reference — per-batch projector durability, how a projector keeps its read position (`ProjectorReadPositionTest`), what each operation reports to an observer (`ObservationTest`), crypto-shredding and reader entitlement against your own key store — with protected values embedded and detached alike — and — where supported — importing and leases.
 
-Several SPI methods have defaults, so a storage need not implement everything to compile: `head()` has a default over `query()`, `unsubscribe` a no-op default, the four-argument `bookmark(reader, reference, readUpTo, tags)` a default that drops the read position, `bookmarkReadPosition(reader, readUpTo, tags)` a default that records nothing, `findBookmark` a default over `getBookmarks()`, the lease methods defaults that throw. The TCK is what tells you a default is not good enough — `EventStreamSubscriptionLifecycleTest` catches a backend relying on the no-op `unsubscribe` by asserting a closed stream is released.
+Several SPI methods have defaults, so a storage need not implement everything to compile: `head()` has a default over `query()`, `unsubscribe` a no-op default, the four-argument `bookmark(reader, reference, readUpTo, tags)` a default that drops the read position, `bookmarkReadPosition(reader, readUpTo, tags)` a default that records nothing, `findBookmark` a default over `getBookmarks()`, the lease methods defaults that throw (`requestLeases` one that asks `requestLease` once per request), and the [detached personal data](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached) methods defaults for a storage that never detaches: `shreddableValuePlacement()` answers `EMBEDDED`, `eraseDetachedValues` deletes nothing and `detachedValueAudit()` is empty. The TCK is what tells you a default is not good enough — `EventStreamSubscriptionLifecycleTest` catches a backend relying on the no-op `unsubscribe` by asserting a closed stream is released.
 
 ### Capabilities
 
@@ -323,7 +324,8 @@ Not every backend supports every optional part of the contract. Scenarios that n
 | `TABLE_PREFIX` | several independent stores can coexist, kept apart by a prefix |
 | `RESULT_LIMIT` | a store can be built with an absolute cap on query result size |
 | `RAW_STORAGE_ACCESS` | a test can reach the underlying storage directly (e.g. a `DataSource`) |
-| `LEASE` | `requestLease(...)`, `releaseLease(...)` and `getLeases()` are implemented — see [Leader Election with Leases](/posts/eventstore-leader-election/) |
+| `LEASE` | `requestLease(...)`, `requestLeases(...)`, `releaseLease(...)` and `getLeases()` are implemented — see [Leader Election with Leases](/posts/eventstore-leader-election/) |
+| `REOPEN` | the backend can close a storage and open another on the data it held, under other options (`reopenEventStorage`) — what a process restarted with a changed configuration does; the plain in-memory backend, whose data goes with its storage, cannot |
 
 ### Writing Your Own Scenarios
 
@@ -352,7 +354,7 @@ class MyStorageQuirksTest extends AbstractEventStoreTest {
 `AbstractEventStoreTest` provides:
 
 - `eventStore()` / `eventStorage()` — the store under test, fresh and empty per test method
-- `storageOptions()` — override to ask the backend for a store with a result limit or a table prefix
+- `storageOptions()` — override to ask the backend for a store with a result limit, a table prefix, or protected values kept [detached](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached) (`StorageOptions.defaults().withShreddableValuePlacement(ShreddableValuePlacement.DETACHED)`); a backend honours the placement it is handed, `options.placement()`
 - `createEventStorage()` — override to supply a storage directly instead of going through a backend
 - `waitBecauseOfEventualConsistency(BooleanSupplier)` — an Awaitility helper for asynchronous listener assertions
 - `eventStoreWithShredding()` — a store over the same storage that can protect and erase personal data, built on the key store this backend supplies; `eventStoreWithShredding(ShreddingKeyStore)` takes one of your own, for asserting what an erasure recorded or standing in a key store that fails; `eventStoreWithShredding(ShreddingCodec)` takes a whole codec — a [restricted or withholding](/posts/eventstore-erasing-personal-data/#readers-that-may-not-see-personal-data) one, say

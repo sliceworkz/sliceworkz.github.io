@@ -145,12 +145,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON <prefix>bookmarks        TO <role>;
 GRANT SELECT, INSERT, UPDATE         ON <prefix>leases           TO <role>;
 GRANT SELECT, INSERT, UPDATE, DELETE ON <prefix>lease_contenders TO <role>;
 GRANT SELECT, INSERT, UPDATE         ON <prefix>shredding_keys   TO <role>;
+GRANT SELECT, INSERT, DELETE         ON <prefix>detached_values  TO <role>;
 GRANT USAGE                          ON SEQUENCE <prefix>events_event_position_seq TO <role>;
 ```
 
 Events are never updated or deleted — the store only ever appends to that table. Lease rows are never deleted either — a release backdates the heartbeat so the fencing token survives — so the leases table needs no `DELETE`; contender rows *are* pruned, so that table does. See [Leader Election with Leases](/posts/eventstore-leader-election/).
 
 **The shredding key table needs no `DELETE` either, and deliberately so.** Erasing a data subject *updates* the row: it nulls `key_material` and stamps `shredded_at` and `shredded_reason`. Keeping the row is what leaves the erasure an audit trail — the events themselves record nothing about it — and what lets a key id keep resolving to "erased" rather than to "unknown". An unknown key id fails the read, since it means the events were sealed against another store. Granting `DELETE` here would let an erasure be made untraceable, and turn the deleted subject's events unreadable. See [Erasing Personal Data](/posts/eventstore-erasing-personal-data/).
+
+**The detached values table needs `DELETE`, and only for erasure.** It holds the ciphertext of personal data kept [beside its event](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached), and an erasure destroys the key first and then deletes the subject's values. It needs no `UPDATE`: a value is written once, with its event, and never changed.
 
 ### A Role That Must Not Read Personal Data
 
@@ -159,6 +162,13 @@ A role that reads the events but never the personal data in them — a reporting
 ```sql
 GRANT SELECT (key_id, subject_type, subject_id, subject_category, created_at, shredded_at, shredded_reason)
     ON <prefix>shredding_keys TO <reporting_role>;
+```
+
+Such a role needs no privilege on `<prefix>detached_values` either, except to report on it: the [value audit](/posts/eventstore-erasing-personal-data/#auditing-what-is-protected-and-what-was-erased) counts rows by subject, category and key, and those columns are all it reads:
+
+```sql
+GRANT SELECT (subject_type, subject_id, subject_category, key_id)
+    ON <prefix>detached_values TO <reporting_role>;
 ```
 
 Resolving a key under that role fails with `insufficient_privilege` (SQLSTATE `42501`), which the key store reports as a *denial* rather than an outage: every protected value reads as `Shreddable.Withheld`, projections advance, and the [audit](/posts/eventstore-erasing-personal-data/#auditing-what-is-protected-and-what-was-erased) still works — it never references `key_material`, since PostgreSQL checks `SELECT` privilege on every column a statement mentions, `WHERE` clauses included. Because `information_schema` shows a role only the columns it may read, schema validation would report `key_material` as missing: such a role starts its store with `DatabaseInitMode.NONE`.
@@ -518,6 +528,31 @@ CREATE INDEX IF NOT EXISTS idx_shredding_keys_subject
 
 There is deliberately **no foreign key** between this table and the events table, in either direction. Events name their keys through ordinary `dek:` tags; a constraint would either block pruning events or cascade keys away with them — and a cascade here would erase data nobody asked to erase.
 
+### The Detached Values Table
+
+A storage built with `.shreddableValuePlacement(ShreddableValuePlacement.DETACHED)` writes the ciphertext of each protected value here instead of into the event's payload, in the same statement as the event, and an erasure deletes the subject's rows after destroying its keys. See [Where the Ciphertext Is Kept](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached).
+
+```sql
+CREATE TABLE IF NOT EXISTS detached_values (
+    ref TEXT PRIMARY KEY,
+    key_id TEXT NOT NULL,
+    subject_type TEXT NOT NULL,
+    subject_id TEXT NOT NULL,
+    subject_category TEXT NOT NULL,
+    iv TEXT NOT NULL,
+    ciphertext TEXT NOT NULL,
+    stored_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Serves the second step of an erasure: every row of a subject, in one category or in all of them.
+CREATE INDEX IF NOT EXISTS idx_detached_values_subject
+    ON detached_values (subject_type, subject_id, subject_category);
+```
+
+The payload names its value by `ref`. As with the key table, there is **no foreign key** to the events table: an erasure deletes values without touching an event, and a constraint would make the event's own insert depend on its order within the statement. No key material is held here and no ciphertext in the key table, so a dump of either one decrypts nothing.
+
+`ENSURE` creates the table whatever the placement, so switching an existing store to detached needs nothing else. A `VALIDATE` or `NONE` deployment creates it before it switches; a storage set to detach refuses to start without it, naming the table. Nothing is migrated either way: events already written keep their values embedded and stay readable, and a store switched back still reads, and still erases, the values it detached.
+
 ### Append Notifications
 
 The trigger on the events table is `AFTER INSERT ... REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT`, and the function emits **one `pg_notify` per distinct stream touched by the statement**, not one per row. A 1000-event append therefore queues one notification per stream rather than 1000.
@@ -567,6 +602,7 @@ DROP FUNCTION IF EXISTS PREFIX_notify_bookmark_placed() CASCADE;
 DROP TABLE    IF EXISTS PREFIX_leases           CASCADE;
 DROP TABLE    IF EXISTS PREFIX_lease_contenders CASCADE;
 DROP TABLE    IF EXISTS PREFIX_shredding_keys   CASCADE;
+DROP TABLE    IF EXISTS PREFIX_detached_values  CASCADE;
 ```
 
 By replacing all occurrences of "PREFIX_" in these files by e.g. "myapp_", you create a private eventstorage to be used by a specific application.
@@ -642,7 +678,7 @@ EventStore eventStore = PostgresEventStorage.newBuilder()
 
 Validation checks that:
 
-- the required tables exist (`PREFIX_events`, `PREFIX_bookmarks`, `PREFIX_leases`, `PREFIX_lease_contenders`, `PREFIX_shredding_keys`)
+- the required tables exist (`PREFIX_events`, `PREFIX_bookmarks`, `PREFIX_leases`, `PREFIX_lease_contenders`, `PREFIX_shredding_keys`), and on a storage set to detach personal data, `PREFIX_detached_values` with its `idx_detached_values_subject` index
 - every expected column is present, with the right type and nullability
 - the expected indexes exist by name — including `idx_events_stream_tags` and `idx_events_stream_idempotency` — and the two order indexes carry their admission predicates
 - the bookmarks foreign keys exist by name (`fk_bookmarks_event_id`, `fk_bookmarks_read_up_to_event_id`), the bookmarks table has its `read_up_to_event_id` column, a nullable `event_id`, and its `ck_bookmarks_handled_or_read_position` check
@@ -832,13 +868,15 @@ PostgreSQL's MVCC (Multi-Version Concurrency Control) ensures safe concurrent ac
 
 The DCB consistency check asks whether an event matching the criteria exists after the expected reference. Under PostgreSQL's default READ COMMITTED isolation, each statement fixes its snapshot when it starts — so two concurrent appends at the same consistency boundary would both find it empty, both insert and both commit. That is a silent DCB violation: the store reports success to both callers and the invariant is gone. The conflicting row is a *phantom* at the moment of the check, so no row lock can cover it.
 
-**Conditional appends therefore take a transaction-scoped advisory lock**, keyed on a hash of the table prefix plus `(stream_context, stream_purpose)`, as its own statement before the check and the insert run.
+**Conditional appends therefore take a transaction-scoped advisory lock**, keyed on a hash of the table prefix plus `(stream_context, stream_purpose)`, as its own statement before the check and the insert run — the INSERT's snapshot is then taken after the lock is held, which is what makes the check see the other appender's row.
+
+**The lock is held for the server's work only.** The lock statement, the checked INSERT and the COMMIT are sent to the server as one pipeline, behind a single sync, so no network round trip falls inside the time the lock is held. On a stream many writers append to, that hold *is* the stream's throughput ceiling, and a network hop away the round trips would be most of it: measured with 1.86 ms between client and server, eight writers on one stream reach 1.98 conditional appends/ms, against 0.24 with the three sent as separate calls; next to the server the difference is about 10%.
 
 Things worth knowing about it:
 
 - **Only conditional appends take it.** An append without criteria reads nothing and so cannot observe a stale boundary, which keeps bulk ingestion fully parallel.
 - **The key is the stream, not the filter.** Hashing the filter would be finer grained and unsound: two overlapping-but-unequal filters hash differently and would not exclude each other.
-- **Cost.** Conditional appends to *one* stream serialize for the duration of a single INSERT, so a hot stream is a throughput ceiling: measured, writers sharing one stream's lock stay flat at ~1.4 appends/ms from one writer to sixteen, where writers spread over entities scale from 5.5 to 24. Keeping each decision's hold on the lock short — take `head()` before reading, and present it as the reference — is what keeps a single context stream scaling; see [Stream Design and Performance](/posts/eventstore-stream-design-and-performance/).
+- **Cost.** Conditional appends to *one* stream serialize for the duration of a single INSERT and its commit, so a hot stream is a throughput ceiling: measured, writers sharing one stream's lock stay flat at ~1.4 appends/ms from one writer to sixteen, where writers spread over entities scale from 5.5 to 24. Keeping each decision's hold on the lock short — take `head()` before reading, and present it as the reference — is what keeps a single context stream scaling; see [Stream Design and Performance](/posts/eventstore-stream-design-and-performance/).
 - **The wait is bounded** by `lockTimeout` (10 seconds by default), so a stalled holder fails the appends queued behind it instead of draining the pool — see [Timeouts](#timeouts-a-stalled-lock-holder-and-a-socket-that-dies-silently).
 - **Key collisions are harmless.** They only make two unrelated streams take turns; they can never let a real conflict through.
 

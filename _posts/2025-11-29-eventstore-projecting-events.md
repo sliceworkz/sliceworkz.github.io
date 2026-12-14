@@ -560,7 +560,7 @@ projector.run();
 
 Whichever is chosen, the bookmark is still *placed* after every batch. `readBookmarkOnRequest()` is the setting for a projection that holds its own position in its own store (see [Being Exactly-Once Against Your Own Store](#being-exactly-once-against-your-own-store)), and for a test that wants to decide when the bookmark is consulted. Choosing either without `bookmarkAs(...)` is refused at `build()` — there is no bookmark to read.
 
-**`readBookmark()` never overlaps a run.** Both take the projector's lock, so a manual read while a run is in progress — a subscribed projector runs on the storage's notification thread — waits for the run to finish and then resets the position, rather than moving a cursor the run is about to overwrite with its own progress.
+**`readBookmark()` never overlaps a run.** Both take the projector's lock — a `ReentrantLock`, so a virtual thread waiting for it, or running a batch under it while it waits on the database, gives its carrier thread back — so a manual read while a run is in progress — a subscribed projector runs on the storage's notification thread — waits for the run to finish and then resets the position, rather than moving a cursor the run is about to overwrite with its own progress.
 
 ### The Read Position
 
@@ -575,6 +575,8 @@ The projector keeps it by these rules:
 5. **It never resumes from the read position.** It would buy nothing — the typed query skips what the projection does not read through the index — and a query that later gains an event type would never be handed the events of that type between the two positions. The one exception is a projector built to [resume after its read position](#starting-a-reader-from-now-on), for a bookmark that names no handled event.
 
 **A projector that has handled nothing yet records its read position alone**, by the same rules: after a run that read to the end, the head (within its `runUntil` boundary), as an idle move held to the interval. Its query may select event types that have not occurred yet; its bookmark then names no handled event, and its backlog is not counted as the whole stream although nothing in it concerns the projection. It still resumes from the beginning, exactly as a projector without a bookmark does, and the first event it handles fills the handled reference in. See [Two Positions: Handled and Read](/posts/eventstore-bookmarking/#two-positions-handled-and-read).
+
+**A starting point the bookmark does not hold is recorded as read.** A bookmarked projector given `startingAfter(reference)` that has not read its bookmark back — built with `readBookmarkOnRequest()` and not asked to — records that point, or the head by the rules above, as its read position on its first run, even when that run handles nothing. A reader started at the head of a quiet stream then reads as caught up straight away, rather than as behind by everything before its start until a new event arrives. It handled none of what came before, so the handled reference is left as it was.
 
 #### Starting a Reader From Now On
 

@@ -31,7 +31,7 @@ Sliceworkz Eventstore is an **open source eventstore** implementation in Java.
 - **Bookmarks with a read position** — a reader resumes from the last event it handled, and its lag is counted from how far it has read — even before it has handled anything
 - **Import and migration** between storage backends, preserving event identity
 - **Leader election** on named leases, with fencing tokens and priority-based handover
-- **GDPR erasure by crypto-shredding** — personal data encrypted per data subject, erased by destroying keys, never by rewriting events
+- **GDPR erasure by crypto-shredding** — personal data encrypted per data subject, erased by destroying keys, never by rewriting events; kept in the payload or beside the event, where an erasure deletes it too
 - **Reader entitlement** — services that may not see personal data read the events with it withheld
 
 ## Technical
