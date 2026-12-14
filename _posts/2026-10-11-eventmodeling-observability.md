@@ -66,11 +66,22 @@ The corollary: **nothing replays what a failing listener missed**. The event is 
 
 | event | when |
 |---|---|
-| `BoundedContextStarting` | `start()` begins: the instance (logical, physical, process), the deployed and undeployed feature slices with their members, the aspects this instance runs, the declared rulebook, and every port binding with the slices that asked for it |
+| `BoundedContextStarting` | `start()` begins: the instance (logical, physical, process), the deployed and undeployed feature slices with their members, the aspects this instance runs, the declared rulebook, every port binding with the slices that asked for it, how `Shreddable` values are written, and the application's version when it was given |
 | `BoundedContextStarted` | the context is usable; `startupDurationMicros` is the time spent in `start()` |
 | `BoundedContextStopping` / `BoundedContextStopped` | `stop()` or `terminate()`, before and after. `restartable` tells them apart: `true` for `stop()` — in code, or by an operator's `StopBoundedContext` — where the process lives on and a `BoundedContextStarting` may follow; `false` for `terminate()`, nothing of this context runs here again. |
 
-`BoundedContextStarting` is the inventory: it is the one place a dashboard learns what a deployment *carries* before any of it has done anything — a read model nothing has updated yet, a business rule never violated, a port never called.
+`BoundedContextStarting` is the inventory: it is the one place a dashboard learns what a deployment *carries* before any of it has done anything — a read model nothing has updated yet, a business rule never violated, a port never called. Two more things it announces are settings of the deployment rather than of its slices:
+
+- **`shreddableValues`** — whether this instance's store seals personal data at all (a codec given to the context or carried by the storage), and where it keeps the ciphertext: `EMBEDDED` or `DETACHED`, see [Personal Data and Erasure](/posts/eventmodeling-personal-data/). A reader learns the setting from the deployment itself, never from a storage it built over the same database with settings of its own.
+- **`applicationVersion`** — the version of the application the context runs in, when the builder was given one with `.applicationVersion(version)`. The framework cannot find it out: a context's classes sit in a jar of their own, whose version need not be the application's. So a context given none announces `null`, and a dashboard can tell which build each instance runs only for contexts that say it.
+
+```java
+BoundedContext.newBuilder(Banking.class)
+        .name("banking")
+        .applicationVersion(appVersion)            // your build's version, e.g. "2.4.1"; null or blank is refused
+        // ...
+        .build();
+```
 
 ### The slice inventory
 
@@ -107,13 +118,23 @@ Three rules make these readable:
 - **`...Stopped` is not emitted at shutdown.** `BoundedContextStopping` already says it for everything at once, which leaves `...Stopped` meaning the one state worth alerting on: a processor down while its context is up. It carries a reason — a permanent failure (with the failure and the event it died on) or `OPERATOR`.
 - **`...Failed` is once per fruitless round**, paced by the backoff, with `consecutiveFailedRuns` (or `consecutiveFailedBatches` for an automation) so the alerting threshold is yours. Recovery has no event of its own: it is the next `...Updated`/`...Processed` (see [Running in Production](/posts/eventmodeling-running-in-production/#when-things-fail)).
 
-`ReadModelProjectorStarted` also carries `readModelType` — whether the read model is `ephemeral`, `local` or `shared` — which is the only place that is stated before anything has been projected.
+`ReadModelProjectorStarted` also carries `readModelType` — whether the read model is `ephemeral`, `local` or `shared` — which is the only place that is stated before anything has been projected. For a [caching read model](/posts/eventmodeling-read-models/#step-1b-live-and-kept-in-memory-for-the-keys-being-read) it carries `cache` too (`CacheSettings`: the most keys it holds, the idle expiry, the report window, and whether each read is reported), so a read model is known to hold only the keys being read before it is read once.
+
+**Caching read models**
+
+| event | when |
+|---|---|
+| `CachedReadModelSummarized` | per caching read model, at the end of each window that had any activity (a minute by default, `CachePolicy.reportEvery`), and for the unfinished window when the context stops: hits, loads, shared loads, events loaded and caught up, load time, evictions, expirations, failed updates, size, and whether its projector was halted |
+| `CachedReadModelRead` | one read, only where the policy says `reportEachRead()`: the key, `HIT`, `LOADED` or `SHARED_LOAD`, the duration and what a load read — on the reader's thread, in its flow, as a live read's `LiveModelProjected` is |
+
+A hit is a lookup in the read model's own heap and is reported nowhere else, so the windows are where the hit rate is read. Windows are aligned to the wall clock, so those of several instances cover the same span and add up. Count reads from the windows, never by summing `CachedReadModelRead`s: the windows count those reads too.
 
 **Leadership, ports and operations**
 
 | event | when |
 |---|---|
 | `LeadershipAcquired` / `LeadershipReleased` | per leader-only processor, with the fencing token or the reason it was released |
+| `AutomationLayoutConflictDetected` / `AutomationLayoutConflictResolved` | another partition count of an automation runs elsewhere in the deployment, and is gone again (see [Parallelism: partitions](/posts/eventmodeling-automations-and-policies/#parallelism-partitions)) |
 | `PortCalled` / `PortCallRejected` / `PortCallFailed` | a call through a monitored port returned, said no, or failed — with the caller (component and slice), the duration, and what it consumed of a paid service when its adapter reported it |
 | `PortCallsSummarized` | a summarized port's calls per interval: counts per outcome, a latency histogram and the consumption summed per provider and product |
 | `InstructionHandled` / `InstanceStatusReported` | the answer to a management instruction (see [Running in Production](/posts/eventmodeling-running-in-production/#reaching-every-instance-the-management-stream)) |
@@ -229,6 +250,7 @@ Because all three happen on one thread, an observer can make a span current in `
 | `Translation`, `TranslatorInvocation` | `Translated`, `Done` |
 | `ReadModelBatch`, and a `ReadModelUpdate` per event inside it | `Projected` or `Cancelled`; `Done` |
 | `LiveModelRead` | `LiveModelProjected` |
+| `CachedRead` — a read of a caching read model, on the reader's thread | `CacheHit`, `CacheLoaded` (events read and folded, caught up, held) or `CacheLoadShared` |
 | `AggregateLoad`, `AggregateAppend` | `AggregateLoaded`; `Appended` or `Conflicted` |
 | `SnapshotLoad`, `SnapshotSave` | `SnapshotFound` or `SnapshotMissed` (with the reason); `Done` |
 | `AutomationRun` | `AutomationRan` (items streamed, handled, failed) |

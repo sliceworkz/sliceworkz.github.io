@@ -106,7 +106,7 @@ An automation never works a to-do list that is still catching up. Whenever it be
 
 Every leader-only processor holds a **lease** in the event storage, named after the processor — the same name that keys its bookmark, so each lease guards exactly the writer of that bookmark. One processor, one lease: an instance contends only for the processors it deploys, so a deployment that puts one automation on one set of instances and another automation elsewhere has each set win the lease nobody else wants. The lease mechanics themselves — expiry on the storage's clock, fencing tokens, step-down — are the eventstore's, described in [Leader Election with Leases](/posts/eventstore-leader-election/); here is what the framework does with them.
 
-One elector per bounded context renews every lease the instance holds on a heartbeat, on a virtual thread of its own. **Election is never on the processing path**: a processor reads whether it is the leader at the top of every loop, and no batch, projection or query ever waits for a lease call. A leader projects continuously across renewals, so election adds nothing to a read model's lag. On PostgreSQL the lease tables sit outside the event log, so election traffic takes no lock an append or a query takes.
+One elector per bounded context renews every lease the instance holds on a heartbeat, on a virtual thread of its own, asking the storage for all of them in [one call](/posts/eventstore-leader-election/#many-leases-in-one-call) — one connection per round, however many processors the instance runs. **Election is never on the processing path**: a processor reads whether it is the leader at the top of every loop, and no batch, projection or query ever waits for a lease call. A leader projects continuously across renewals, so election adds nothing to a read model's lag. On PostgreSQL the lease tables sit outside the event log, so election traffic takes no lock an append or a query takes.
 
 `start()` runs one election round before any processor's first pass, and `stop()` and `terminate()` release the leases held, so a standby takes over within a heartbeat rather than waiting out the time-to-live.
 
@@ -147,7 +147,7 @@ Banking banking = BoundedContext.newBuilder(Banking.class)
 
 ### Demote before takeover
 
-The rule that keeps two leaders from running at once: a challenger may take a lease only once it has expired on the storage's clock, at `ttl`; a leader that cannot **confirm** a renewal demotes itself at `ttl - heartbeat` after the last confirmed one, judged on its own clock. Demoting is local — a flag on the processor — so it never waits for the storage. Every lease call is bounded, a whole round finishes within a heartbeat whatever the storage does, and a request that stalls (an unreachable database, a socket that died without closing) stays in flight once rather than being issued again. A leader that loses its database therefore steps down on time instead of holding on past the moment someone else may take over.
+The rule that keeps two leaders from running at once: a challenger may take a lease only once it has expired on the storage's clock, at `ttl`; a leader that cannot **confirm** a renewal demotes itself at `ttl - heartbeat` after the last confirmed one, judged on its own clock. Demoting is local — a flag on the processor — so it never waits for the storage. Every lease call is bounded, a whole round finishes within a heartbeat whatever the storage does, and an answer is dated from when its request was sent, never from when it came back. A lease won on an answer that arrived late is renewed in the round that promotes it, so a storage slower than the round's budget does not cost the new leader its lease on the next round. A request that stalls (an unreachable database, a socket that died without closing) stays in flight once rather than being issued again. A leader that loses its database therefore steps down on time instead of holding on past the moment someone else may take over.
 
 ### A processor that stops itself, or keeps failing
 
@@ -289,8 +289,8 @@ It has no `read` and no `execute`: an operator stops and starts things, and deci
 
 | method | does |
 |---|---|
-| `automations()` | an `AutomationStatus` per automation: running, leader, items failed, consecutive failed batches, `lastFailure`, `stoppedBy` |
-| `stopAutomation(id)` / `restartAutomation(id)` | park an automation after the item in hand / put it back |
+| `automations()` | an `AutomationStatus` per automation, and per partition of a [partitioned](/posts/eventmodeling-automations-and-policies/#parallelism-partitions) one: running, leader, items failed, consecutive failed batches, `lastFailure`, `stoppedBy`, the partition, and any other partition count running elsewhere (`conflictingLayouts`) |
+| `stopAutomation(id)` / `restartAutomation(id)` | park an automation after the item in hand / put it back — one partition by its id (`ExecuteTransferAutomation~2of4`), or all of an automation's partitions by its name |
 | `processors()` | a `ProcessorStatus` per read model projector, translator, dispatcher, publisher and policy: kind, name, storage, running, leader, consecutive failed runs, `lastFailure`, `stoppedBy` |
 | `stopProcessor(kind, name)` / `restartProcessor(kind, name)` | the same for a processor (`ProcessorKind.READ_MODEL`, `TRANSLATOR`, `DISPATCHER`, `PUBLISHER`, `POLICY`) |
 | `skipStalledEvent(POLICY, name, eventId)` | move a stalled policy past the event it is stuck on, without reacting to it |
@@ -374,7 +374,7 @@ applies:
 |---|---|
 | `lifecycle` | `UP` while `RUNNING`, `DOWN` otherwise |
 | `inMemoryReadModels` | while `STARTING`, names the in-memory read models still projecting; `DEGRADED` while a context that stopped waiting at the startup timeout still has in-memory read models catching up |
-| `readModels`, `automations`, `translators`, `dispatchers`, `publishers`, `policies` | one per kind deployed here, judged while `RUNNING`: retired on a failure or retrying is `DEGRADED`, named in the message; stopped by an operator is counted and `UP` — it was asked for |
+| `readModels`, `automations`, `translators`, `dispatchers`, `publishers`, `policies` | one per kind deployed here, judged while `RUNNING`: retired on a failure or retrying is `DEGRADED`, named in the message; stopped by an operator is counted and `UP` — it was asked for. `automations` is also `DEGRADED` while another partition count of one of them runs elsewhere |
 | `processorLag` | the age of the oldest unread event per projector-driven processor running (and leading) here; `DEGRADED` beyond `processorLagTolerance` |
 | `leadership` | the leases contended and held; `DEGRADED` once the storage has left lease requests unanswered for longer than the ttl |
 | `monitoringListener` | with a listener only: `DEGRADED` while its deliveries fail |
@@ -433,7 +433,7 @@ Hand each bounded context a stream of its own (open it per context, as above): `
 
 | instruction | applies |
 |---|---|
-| `StopAutomation` / `StartAutomation` | `stopAutomation` / `restartAutomation` |
+| `StopAutomation` / `StartAutomation` | `stopAutomation` / `restartAutomation`, by a partition's id or an automation's name |
 | `StopProcessor` / `StartProcessor` | `stopProcessor` / `restartProcessor` |
 | `SkipStalledEvent` | `skipStalledEvent` |
 | `StopBoundedContext` / `StartBoundedContext` | `stop()` / `start()` of the context itself; the stop is reported as `BoundedContextStopping`/`Stopped` with `restartable = true` |

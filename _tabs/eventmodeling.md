@@ -44,8 +44,8 @@ And telling the outside world, in two halves:
 - **One value says how a command runs** — `execute(command, Execution.retrying())` for bounded retries of optimistic-locking conflicts, `Execution.idempotent(key)` for safe resubmission, or both
 - **Typed entity ids and tags** — an `AccountId` cannot be passed where a `CustomerId` is expected
 - **Business rules with SBVR enforcement levels** — rules people may override under conditions, decided by the command on history, recorded on the events, and **previewable** with `evaluate(...)` before anything is submitted
-- **A ladder of read models**: live, savepoint-bounded, eventually consistent in memory (`PublishingReadModel`), durable in SQL, seeded reads that are current without replaying, and snapshots
-- **Automations that survive failure**: per-item failure handling, backoff, dead letters as events, at-least-once delivery with the to-do list as the queue
+- **A ladder of read models**: live, cached in memory for the keys being read (`CachingReadModel`), savepoint-bounded, eventually consistent in memory (`PublishingReadModel`), durable in SQL, seeded reads that are current without replaying, and snapshots
+- **Automations that survive failure**: per-item failure handling, backoff, dead letters as events, at-least-once delivery with the to-do list as the queue — and **partitioned** over several processors where one queue is not fast enough, in order per key
 - **Policies**: whenever an event happens, issue a command — redelivery-safe, with an explicit choice of where to start and what a rejection means
 - **Publishers and dispatchers**: every outbound event traces back to the domain event it was published for
 - **Read models over every stream**: project what came in or went out, registered on `builder.inbound()` or `builder.outbound()`
@@ -63,4 +63,4 @@ And telling the outside world, in two halves:
 - **Postgres-based** event storage — **PostgreSQL 16+** supported, with native server-side `uuidv7()` on **18+** and a Java-side fallback on 16–17, auto-detected at startup
 - **In-Memory storage** for development and unit-testing, and **file-persisted in-memory storage** for local development without PostgreSQL
 - **SQL-backed read models** with built-in support for H2 and PostgreSQL, idempotent by design
-- **Published test module**: given/when/then bases for commands, aggregates, read models, automations, policies, translators, publishers, dispatchers and SQL read models — runnable against every storage backend
+- **Published test module**: given/when/then bases for commands, aggregates, read models, caching read models, automations, policies, translators, publishers, dispatchers and SQL read models — runnable against every storage backend
