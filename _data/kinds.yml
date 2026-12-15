@@ -1,0 +1,25 @@
+# The four kinds of documentation (Diataxis), in the order the site shows them.
+- id: tutorial
+  plural: Tutorials
+  singular: Tutorial
+  verb: Learn
+  icon: learn
+  path: tutorials
+- id: how-to
+  plural: How-to guides
+  singular: How-to guide
+  verb: Do
+  icon: do
+  path: how-to
+- id: reference
+  plural: Reference
+  singular: Reference
+  verb: Look up
+  icon: lookup
+  path: reference
+- id: concept
+  plural: Concepts
+  singular: Concept
+  verb: Understand
+  icon: understand
+  path: concepts

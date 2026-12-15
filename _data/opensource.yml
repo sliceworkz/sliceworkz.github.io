@@ -1,0 +1,21 @@
+# The "Built in the open" cards on the home page.
+- title: LGPL-3.0
+  icon: policy
+  link: /project/about/
+  link_text: License and NOTICE
+  text: The libraries are licensed under the LGPL-3.0. The third-party components they depend on, and their licenses, are listed in each repository's NOTICE file.
+- title: Contributing
+  icon: github
+  link: /project/contributing/
+  link_text: How to contribute
+  text: Issues and pull requests are welcome. Sign off every commit to certify the Developer Certificate of Origin, and keep the license header on every source file.
+- title: Report a vulnerability
+  icon: security
+  link: /releases/security/
+  link_text: Report it privately
+  text: Report it privately through GitHub, never in a public issue. Only the maintainers see the report, the fix and advisory are published on a date agreed with you, and you are credited.
+- title: Verify what you install
+  icon: version
+  link: /releases/security/
+  link_text: Supply chain
+  text: Every release ships a CycloneDX bill of materials, on Maven Central and on the GitHub release, attested to the jars it describes.

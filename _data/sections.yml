@@ -1,0 +1,13 @@
+# Site-level documentation (library: site), grouped in the side navigation in this order.
+- id: start
+  title: Get started
+  icon: learn
+- id: concepts
+  title: Concepts
+  icon: understand
+- id: releases
+  title: Releases
+  icon: releases
+- id: project
+  title: Project
+  icon: policy

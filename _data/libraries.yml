@@ -1,0 +1,114 @@
+# The two libraries. Their releases are in releases.yml.
+
+eventstore:
+  name: Eventstore
+  url: /eventstore/
+  icon: eventstore
+  layer: storage
+  repo: https://github.com/sliceworkz/eventstore
+  lead: >-
+    An event store for Java on PostgreSQL, with in-memory and file storage for local development. It implements
+    the Dynamic Consistency Boundary specification: a decision reads the facts it needs by type and tag, and its
+    append is checked against exactly those facts.
+  blurb: >-
+    An event store for Java on PostgreSQL, with in-memory and file storage for local development. DCB-compliant,
+    with typed streams, tag queries, upcasting and crypto-shredding.
+  code_caption: Decide, then append within the boundary
+  features:
+    - title: Dynamic consistency boundaries
+      text: A decision names the facts it relies on. The append fails only when a new fact matching them arrived meanwhile.
+      link: /eventstore/concepts/dcb-and-aggregates/
+      link_text: DCB and aggregates
+    - title: Typed streams and tags
+      text: Sealed event hierarchies per stream, queried by type and by tag across event types.
+      link: /eventstore/how-to/query-events/
+      link_text: Query events
+    - title: Projections and bookmarks
+      text: A projector reads in batches from a bookmark and picks up where it stopped after a restart.
+      link: /eventstore/how-to/project-events/
+      link_text: Project events
+    - title: Upcasting and stored names
+      text: Old event versions are read as current ones, through a chain of upcasters written once per version.
+      link: /eventstore/how-to/upcast-or-rename-an-event/
+      link_text: Upcast or rename an event
+    - title: Leader election with leases
+      text: Named leases in the storage let one instance of a deployment do the work while the others stand by.
+      link: /eventstore/how-to/elect-a-leader/
+      link_text: Elect a leader
+    - title: Erasure by crypto-shredding
+      text: Personal data is sealed per person on append. Erasing a person destroys their keys; the events stay as they were.
+      link: /eventstore/how-to/erase-personal-data/
+      link_text: Erase personal data
+  storage:
+    - use: Production
+      name: PostgreSQL 16 and later
+      artifact: sliceworkz-eventstore-infra-postgres
+      text: LISTEN/NOTIFY for live projections, advisory locks for the DCB check, and indexes for tag queries.
+    - use: Development only
+      name: In memory
+      artifact: sliceworkz-eventstore-infra-inmem
+      text: For tests and demos. Behaves like PostgreSQL, but scans every event, so never size an application from it.
+    - use: Development only
+      name: In memory, on JSON files
+      artifact: sliceworkz-eventstore-infra-inmem-fs
+      text: "For local development: the in-memory store, persisted to files so it survives a restart."
+
+eventmodeling:
+  name: Eventmodeling
+  url: /eventmodeling/
+  icon: eventmodeling
+  layer: framework
+  repo: https://github.com/sliceworkz/eventmodeling
+  lead: >-
+    An opinionated Java framework for building event-modeled applications with a vertical slice architecture.
+    Every slice of your Event Model (a state change, a state view, an automation or a translation) becomes one
+    package of code, on Eventstore.
+  blurb: >-
+    An opinionated framework for event-modeled applications with a vertical slice architecture: state changes,
+    state views, automations and translations, each in its own slice and tested on its own.
+  code_caption: A feature slice
+  features:
+    - title: Vertical feature slices
+      chips: [change, view, auto, translation]
+      text: One package per capability, found by scanning. A slice's type follows from what it registers.
+      link: /eventmodeling/concepts/bounded-contexts-and-feature-slices/
+      link_text: Bounded contexts and feature slices
+    - title: DCB commands
+      chips: [command, event]
+      text: Decide on decision models, append within a pinned consistency boundary, retry on conflict.
+      link: /eventmodeling/concepts/commands-and-the-consistency-boundary/
+      link_text: Commands and the consistency boundary
+    - title: Read models, live or projected
+      chips: [readModel]
+      text: A ladder from live models to SQL read models that keep their own bookmark.
+      link: /eventmodeling/concepts/choosing-a-read-model/
+      link_text: Choosing a read model
+    - title: Automations and policies
+      chips: [automation, policy]
+      text: To-do lists worked by an automation, or "whenever X, then Y", run on one elected leader.
+      link: /eventmodeling/how-to/automate-with-todo-lists-and-policies/
+      link_text: Automations and policies
+    - title: Integration in and out
+      chips: [integration]
+      text: Translators turn inbound integration events into domain events; publishers and dispatchers send outbound ones.
+      link: /eventmodeling/how-to/translate-publish-and-dispatch/
+      link_text: Translators, publishers and dispatchers
+    - title: Business rules
+      chips: [rule]
+      text: SBVR enforcement levels, overrides and previews, judged by the kernel.
+      link: /eventmodeling/concepts/business-rules-and-enforcement-levels/
+      link_text: Business rules and enforcement levels
+
+# The Event Modeling palette: used only to name an element or a slice type, never as decoration.
+elements:
+  command:     { label: Command,           bg: "#BFDDF5", ink: "#0A3F6B" }
+  event:       { label: Domain event,      bg: "#FFE0CC", ink: "#5A2405" }
+  readModel:   { label: Read model,        bg: "#B4EED2", ink: "#08402A" }
+  automation:  { label: Automation,        bg: "#E1BEE7", ink: "#4A1260" }
+  policy:      { label: Policy,            bg: "#E1BEE7", ink: "#4A1260" }
+  integration: { label: Integration event, bg: "#FFE7A8", ink: "#4A3800" }
+  rule:        { label: Business rule,     bg: "#FFE3E2", ink: "#8A1F1A" }
+  change:      { label: State change,      bg: "#BFDDF5", ink: "#0A4F86" }
+  view:        { label: State view,        bg: "#B4EED2", ink: "#0B5C37" }
+  auto:        { label: Automation,        bg: "#E1BEE7", ink: "#6A1B8A" }
+  translation: { label: Translation,       bg: "#FFE7A8", ink: "#4A3800" }

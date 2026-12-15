@@ -1,0 +1,5 @@
+{%- case include.status -%}
+{%- when "latest" -%}<span class="status status-latest">Latest</span>
+{%- when "supported" -%}<span class="status">Supported</span>
+{%- else -%}<span class="status status-end-of-life">End of life</span>
+{%- endcase -%}

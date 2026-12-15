@@ -1,4 +1,148 @@
 ---
-layout: home
-# Index page
+layout: default
+title: Sliceworkz
+description: An event store and an Event Modeling framework for Java.
 ---
+{%- assign es = site.data.libraries.eventstore -%}
+{%- assign em = site.data.libraries.eventmodeling -%}
+{%- assign em_latest = site.data.releases.eventmodeling | where: "status", "latest" | first -%}
+{%- assign es_latest = site.data.releases.eventstore | where: "status", "latest" | first -%}
+<section class="wrap hero">
+  <div class="hero-text">
+    <div class="eyebrow"><img src="{{ '/assets/img/slice-mark.svg' | relative_url }}" alt="" width="22" height="22">Open source · Java 21+ · LGPL-3.0</div>
+    <h1>An event store and an Event Modeling framework for Java.</h1>
+    <div style="display:flex; flex-direction:column; gap:14px">
+      <a class="libline" href="{{ '/eventstore/' | relative_url }}"><img src="{{ '/assets/img/icons/eventstore.svg' | relative_url }}" alt=""><span><strong>Eventstore</strong> is an event store for Java on PostgreSQL, with in-memory and file storage for local development.</span></a>
+      <a class="libline" href="{{ '/eventmodeling/' | relative_url }}"><img src="{{ '/assets/img/icons/eventmodeling.svg' | relative_url }}" alt=""><span><strong>Eventmodeling</strong> is an opinionated framework for building event-modeled applications with a vertical slice architecture, on top of Eventstore.</span></a>
+    </div>
+    <p class="muted" style="margin:0; font-size:15px">The documentation describes the latest release. Every supported release is listed with its release notes.</p>
+  </div>
+  <div class="hero-code">
+    <div class="codepanel">
+      <div class="caption"><span>pom.xml — latest release</span><span class="pill">Eventmodeling {{ em_latest.version | split: "." | slice: 0, 2 | join: "." }} · Eventstore {{ es_latest.version | split: "." | slice: 0, 2 | join: "." }}</span></div>
+{% capture pom %}<dependency>
+  <groupId>org.sliceworkz</groupId>
+  <artifactId>sliceworkz-eventmodeling-bom</artifactId>
+  <version>{{ em_latest.version }}</version>
+  <type>pom</type>
+  <scope>import</scope>
+</dependency>{% endcapture %}{% highlight xml %}{{ pom }}{% endhighlight %}
+{% highlight java %}// then, in your code
+banking.execute(new OpenAccountCommand(customer));{% endhighlight %}
+    </div>
+  </div>
+</section>
+
+<section id="libraries" class="section grey">
+  <div class="wrap" style="display:flex; flex-direction:column; gap:32px">
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px">
+      <div class="section-head">
+        <div class="eyebrow">The libraries</div>
+        <h2 class="section-title">Two libraries that build on each other.</h2>
+      </div>
+      <p style="margin:0; max-width:440px">Eventmodeling is built on Eventstore. You can use the event store on its own, or both together.</p>
+    </div>
+    <div class="grid grid-2">
+      {%- assign libs_event = "eventstore,eventmodeling" | split: "," -%}
+{%- for key in libs_event %}
+      {%- assign info = site.data.libraries[key] -%}
+      {%- assign rel = site.data.releases[key] -%}
+      {%- assign latest = rel | where: "status", "latest" | first -%}
+      <a class="card libcard" href="{{ info.url | relative_url }}">
+        <div class="top">
+          <div><span class="layer">{{ info.layer }}</span><h3><img src="{{ '/assets/img/icons/' | append: info.icon | append: '.svg' | relative_url }}" alt="">{{ info.name }}</h3></div>
+          <span class="chip version"><img class="icon" src="{{ '/assets/img/icons/version.svg' | relative_url }}" alt="">{{ latest.version }}</span>
+        </div>
+        <p style="margin:0; font-size:15px; flex-grow:1">{{ info.blurb }}</p>
+        <div class="lines"><span class="muted">Supported releases</span>{% for r in rel %}{% unless r.status == "end-of-life" %}<code>{{ r.version | split: "." | slice: 0, 2 | join: "." }}</code>{% endunless %}{% endfor %}</div>
+        <span class="go">Go to {{ info.name }} →</span>
+      </a>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <div class="eyebrow">Design decisions</div>
+    <h2 class="section-title">What the libraries are built on</h2>
+    <p>A few choices shape everything else in both libraries. Each one has a page that explains the reasoning and the alternatives we weighed.</p>
+  </div>
+  <div class="grid grid-3">
+    {%- for d in site.data.decisions %}
+    <a class="card" href="{{ d.link | relative_url }}">
+      <span class="card-title"><img src="{{ '/assets/img/slice-mark.svg' | relative_url }}" alt="">{{ d.title }}</span>
+      <span style="font-size:15px; flex-grow:1">{{ d.text }}</span>
+      <span class="card-foot">
+        {%- for l in d.libs %}{% assign li = site.data.libraries[l] %}<span class="lib"><img src="{{ '/assets/img/icons/' | append: li.icon | append: '.svg' | relative_url }}" alt="">{{ li.name }}</span>{% endfor %}
+        <span class="go"><img class="icon" src="{{ '/assets/img/icons/understand.svg' | relative_url }}" alt="">{{ d.link_text }} →</span>
+      </span>
+    </a>
+    {%- endfor %}
+  </div>
+</section>
+
+<section class="band-dark">
+  <div class="wrap section split">
+    <div class="side">
+      <div class="eyebrow">Release lines</div>
+      <h2 class="section-title">Which versions belong together</h2>
+      <p style="margin:0; color: rgba(255,255,255,0.8)">Each Eventmodeling release is built on one Eventstore release, and its BOM brings that Eventstore along. We support the latest release and the one before it.</p>
+      <a href="{{ '/releases/' | relative_url }}" style="font-weight:600">Releases and support →</a>
+    </div>
+    <div class="main">
+      <table>
+        <thead><tr><th>Eventmodeling</th><th>Built on Eventstore</th><th>Released</th><th>Status</th></tr></thead>
+        <tbody>
+          {%- for r in site.data.releases.eventmodeling %}{% unless r.status == "end-of-life" %}
+          <tr><td class="mono">{{ r.version }}</td><td class="mono">{{ r.eventstore }}</td><td>{{ r.date | date: "%-d %b %Y" }}</td><td>{% include status.html status=r.status %}</td></tr>
+          {%- endunless %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="wrap section" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 40px">
+  <div class="news" style="display:flex; flex-direction:column; gap:14px">
+    <div class="eyebrow">Latest releases</div>
+    {%- assign all = "" | split: "" -%}
+    {%- assign libs_event = "eventmodeling,eventstore" | split: "," -%}
+{%- for key in libs_event -%}
+      {%- for r in site.data.releases[key] -%}{%- if r.date -%}
+        {%- capture line -%}{{ r.date | date: "%Y%m%d" }}|{{ site.data.libraries[key].name }} {{ r.version }}|{{ r.date | date: "%-d %b %Y" }}|{{ r.summary }}{%- endcapture -%}
+        {%- assign all = all | push: line -%}
+      {%- endif -%}{%- endfor -%}
+    {%- endfor -%}
+    {%- assign all = all | sort | reverse -%}
+    {%- for line in all limit: 3 %}{% assign p = line | split: "|" %}
+    <a href="{{ '/releases/' | relative_url }}"><img class="icon" src="{{ '/assets/img/icons/version.svg' | relative_url }}" alt="" style="align-self:center"><span class="date">{{ p[2] }}</span><span><strong style="color:var(--ink)">{{ p[1] }}</strong> — {{ p[3] | truncatewords: 16 }}</span></a>
+    {%- endfor %}
+  </div>
+  <div class="next" style="display:flex; flex-direction:column; gap:14px">
+    <div class="eyebrow">Where to go next</div>
+    <a href="{{ '/start/which-library/' | relative_url }}"><img src="{{ '/assets/img/icons/learn.svg' | relative_url }}" alt="">Which library do I need? →</a>
+    <a href="{{ '/concepts/event-sourcing/' | relative_url }}"><img src="{{ '/assets/img/icons/understand.svg' | relative_url }}" alt="">New to event sourcing? Start with the concepts →</a>
+    <a href="{{ '/eventmodeling/how-to/run-in-production/' | relative_url }}"><img src="{{ '/assets/img/icons/policy.svg' | relative_url }}" alt="">Going to production? Run Eventmodeling in production →</a>
+    <a href="https://github.com/{{ site.site_repo }}/issues"><img src="{{ '/assets/img/icons/github.svg' | relative_url }}" alt="">Found a gap in the docs? Open an issue →</a>
+  </div>
+</section>
+
+<section class="section grey" style="border-bottom:0">
+  <div class="wrap" style="display:flex; flex-direction:column; gap:28px">
+    <div class="section-head">
+      <div class="eyebrow">Open source</div>
+      <h2 class="section-title">Built in the open</h2>
+      <p>Both libraries are release candidates, on the way to a first stable release. They are published on Maven Central, and every change is listed in the release notes on GitHub.</p>
+    </div>
+    <div class="grid grid-4">
+      {%- for o in site.data.opensource %}
+      <a class="card" href="{{ o.link | relative_url }}">
+        <span style="display:flex; align-items:center; gap:10px"><img class="icon" style="width:20px;height:20px" src="{{ '/assets/img/icons/' | append: o.icon | append: '.svg' | relative_url }}" alt=""><strong style="font-size:17px; color:var(--ink)">{{ o.title }}</strong></span>
+        <span style="font-size:15px; flex-grow:1">{{ o.text }}</span>
+        <span style="font-size:14px; font-weight:600; color: var(--link)">{{ o.link_text }} →</span>
+      </a>
+      {%- endfor %}
+    </div>
+  </div>
+</section>

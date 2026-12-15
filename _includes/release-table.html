@@ -1,0 +1,20 @@
+{%- comment -%} Supported releases of one library: include.lib is eventstore or eventmodeling {%- endcomment -%}
+{%- assign lib = include.lib -%}
+<div class="table-wrap">
+  <table class="data">
+    <thead>
+      <tr><th>Release</th><th>Released</th>{% if lib == "eventmodeling" %}<th>Eventstore</th>{% endif %}<th>Status</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+      {%- for r in site.data.releases[lib] %}
+      <tr{% if r.status == "end-of-life" %} class="eol"{% endif %}>
+        <td><span class="version"><img class="icon" src="{{ '/assets/img/icons/version.svg' | relative_url }}" alt="">{{ r.version }}</span></td>
+        <td>{% if r.date %}{{ r.date | date: "%-d %b %Y" }}{% else %}—{% endif %}</td>
+        {%- if lib == "eventmodeling" %}<td class="mono">{{ r.eventstore | default: "—" }}</td>{% endif %}
+        <td>{% include status.html status=r.status %}</td>
+        <td>{% if r.date %}<a href="https://github.com/{{ site.github_org }}/{{ lib }}/releases/tag/v{{ r.version }}">Release notes ↗</a>{% else %}No more fixes{% endif %}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>

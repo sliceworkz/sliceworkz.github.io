@@ -1,0 +1,102 @@
+---
+layout: default
+---
+{%- assign lib = page.library -%}
+{%- assign info = site.data.libraries[lib] -%}
+{%- assign latest = site.data.releases[lib] | where: "status", "latest" | first -%}
+{%- assign el = site.data.libraries.elements -%}
+<div class="library-bar">
+  <div class="wrap"><img class="icon" src="{{ '/assets/img/icons/version.svg' | relative_url }}" alt=""><span>Documentation for <strong>{{ latest.version }}</strong>, the latest release · <a href="{{ '/releases/' | relative_url }}">older releases</a></span></div>
+</div>
+
+<section class="wrap hero">
+  <div class="hero-text">
+    <h1 class="with-icon"><img src="{{ '/assets/img/icons/' | append: info.icon | append: '.svg' | relative_url }}" alt="">{{ info.name }}</h1>
+    <p class="lead">{{ info.lead }}</p>
+    <div class="chips">
+      <span class="chip chip-dark">{{ latest.version }} · {{ latest.date | date: "%-d %b %Y" }}</span>
+      {%- if latest.eventstore %}
+      <a class="chip" href="{{ '/eventstore/' | relative_url }}"><img class="icon" src="{{ '/assets/img/icons/eventstore.svg' | relative_url }}" alt="">Built on Eventstore {{ latest.eventstore | split: "." | slice: 0, 2 | join: "." }}</a>
+      {%- endif %}
+      <span class="chip">Java 21+</span>
+      <span class="chip">LGPL-3.0</span>
+    </div>
+    <div class="actions">
+      <a class="btn-outline" href="{{ '/releases/' | relative_url }}">What's new in {{ latest.version | split: "." | slice: 0, 2 | join: "." }}</a>
+      <a class="link-gh" href="{{ info.repo }}"><img src="{{ '/assets/img/icons/github.svg' | relative_url }}" alt="">GitHub ↗</a>
+    </div>
+  </div>
+  <div class="hero-code">
+    <div class="codepanel">
+      <div class="caption"><span>{{ info.code_caption }}</span></div>
+      {{ content }}
+    </div>
+  </div>
+</section>
+
+<section class="wrap" style="padding-bottom: 64px; display: flex; flex-direction: column; gap: 24px;">
+  <h2 class="h2">Documentation</h2>
+  <div class="grid grid-4">
+    {%- for k in site.data.kinds %}
+    {%- assign pages = site.docs | where: "library", lib | where: "kind", k.id | sort: "order" -%}
+    {%- if pages.size > 0 %}
+    <div class="quadrant">
+      <div class="head">
+        <img src="{{ '/assets/img/icons/' | append: k.icon | append: '.svg' | relative_url }}" alt="">
+        <span><span class="verb">{{ k.verb }}</span><span class="kind">{{ k.plural }}</span></span>
+      </div>
+      <ul>
+        {%- for d in pages %}
+        <li><a href="{{ d.url | relative_url }}">{{ d.nav_title | default: d.title }}</a></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
+    {%- endfor %}
+  </div>
+</section>
+
+<section class="section grey">
+  <div class="wrap split">
+    <div class="side">
+      <h2 class="h2"><img class="icon" style="width:24px;height:24px" src="{{ '/assets/img/icons/releases.svg' | relative_url }}" alt="">Supported releases</h2>
+      <p style="margin:0">{% if lib == "eventmodeling" %}These releases still get bug and security fixes. Each one names the Eventstore it is built on, and importing its BOM brings that Eventstore with it.{% else %}These releases still get bug and security fixes.{% endif %} The documentation on this site describes the latest.</p>
+      <a href="{{ '/releases/' | relative_url }}" style="font-weight:600">Support policy and release notes →</a>
+    </div>
+    <div class="main">{% include release-table.html lib=lib %}</div>
+  </div>
+</section>
+
+<section class="wrap section">
+  <h2 class="h2">What it gives you</h2>
+  <div class="features">
+    {%- for f in info.features %}
+    <div class="feature">
+      <div class="title"><img src="{{ '/assets/img/slice-mark.svg' | relative_url }}" alt="">{{ f.title }}</div>
+      {%- if f.chips %}
+      <div class="els">{% for c in f.chips %}{% assign e = el[c] %}<span class="el" style="background: {{ e.bg }}; color: {{ e.ink }};">{{ e.label }}</span>{% endfor %}</div>
+      {%- endif %}
+      <p>{{ f.text }}</p>
+      <a href="{{ f.link | relative_url }}">{{ f.link_text }} →</a>
+    </div>
+    {%- endfor %}
+  </div>
+</section>
+
+{%- if info.storage %}
+<section class="section grey" style="border-bottom:0">
+  <div class="wrap" style="display:flex; flex-direction:column; gap:20px">
+    <h2 class="h2">Storage</h2>
+    <div class="grid grid-3">
+      {%- for s in info.storage %}
+      <div class="card"{% if forloop.first %} style="border-color: var(--line-strong)"{% endif %}>
+        <span class="status{% if forloop.first %} status-latest{% endif %}" style="align-self:flex-start">{{ s.use }}</span>
+        <strong style="font-size:18px; color: var(--ink)">{{ s.name }}</strong>
+        <code style="align-self:flex-start; overflow-wrap:anywhere">{{ s.artifact }}</code>
+        <span style="font-size:15px">{{ s.text }}</span>
+      </div>
+      {%- endfor %}
+    </div>
+  </div>
+</section>
+{%- endif %}

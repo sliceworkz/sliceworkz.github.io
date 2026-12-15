@@ -1,0 +1,21 @@
+/* Rouge token classes in IntelliJ's Darcula colours. */
+.highlight { color: #a9b7c6; }
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs, .highlight .cp, .highlight .cd { color: #808080; font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kn, .highlight .kp, .highlight .kr, .highlight .kt, .highlight .kc, .highlight .kv, .highlight .ow { color: #cc7832; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sb, .highlight .sc, .highlight .sd, .highlight .sh, .highlight .si, .highlight .sx, .highlight .sr, .highlight .ss, .highlight .se, .highlight .dl { color: #6a8759; }
+.highlight .se, .highlight .si { color: #cc7832; }
+.highlight .m, .highlight .mi, .highlight .mf, .highlight .mh, .highlight .mo, .highlight .il, .highlight .mb, .highlight .mx { color: #6897bb; }
+.highlight .nd { color: #bbb529; }
+.highlight .nf, .highlight .fm { color: #ffc66d; }
+.highlight .nc, .highlight .nn, .highlight .n, .highlight .nv, .highlight .nx, .highlight .no { color: #a9b7c6; }
+.highlight .na { color: #bababa; }
+.highlight .nt { color: #e8bf6a; }
+.highlight .nb, .highlight .bp { color: #8888c6; }
+.highlight .o, .highlight .p { color: #a9b7c6; }
+.highlight .gd { color: #ff7b72; }
+.highlight .gi { color: #6a8759; }
+.highlight .err { color: #a9b7c6; background: none; }
+/* XML: tags gold, text plain */
+.language-xml .highlight .nt { color: #e8bf6a; }
+/* SQL keywords */
+.language-sql .highlight .k { color: #cc7832; }

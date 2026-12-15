@@ -1,0 +1,18 @@
+<svg width="128" height="128" viewBox="1425 28 147 121" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M1432.74 36.1353C1464.13 41.7345 1495.94 44.6358 1527.83 44.8081C1531.01 63.2266 1535.06 81.4788 1539.94 99.5054L1551.27 100.384C1554.84 113.541 1558.86 126.578 1563.32 139.471L1564 141.432C1532.11 141.26 1500.3 138.358 1468.91 132.758L1468.17 132.625L1467.49 130.665C1463.19 118.23 1459.3 105.663 1455.82 92.9829L1511.87 97.3286L1516.3 97.644L1443.32 87.7397C1438.79 70.6759 1435.01 53.4137 1432 36.0024L1432.74 36.1353Z" fill="#FF7423"/>
+<mask id="mask0" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="1455" y="92" width="109" height="50">
+<path d="M1551.27 100.383C1554.84 113.54 1558.86 126.577 1563.32 139.47L1564 141.431C1532.11 141.259 1500.3 138.358 1468.91 132.758L1468.17 132.625L1467.49 130.665C1463.19 118.23 1459.3 105.663 1455.82 92.9829L1551.27 100.383Z" fill="#D9D9D9"/>
+</mask>
+<g mask="url(#mask0)">
+<g filter="url(#shadow)">
+<path d="M1435.88 78.7378L1514.88 97.3858L1448.31 99.1988L1435.88 78.7378Z" fill="#171719" fill-opacity="0.2"/>
+</g>
+</g>
+<defs>
+<filter id="shadow" x="1428" y="70" width="95" height="36" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="3.885" result="effect1_foregroundBlur"/>
+</filter>
+</defs>
+</svg>

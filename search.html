@@ -1,0 +1,19 @@
+---
+layout: default
+title: Search
+permalink: /search/
+sitemap: false
+---
+<section class="wrap section search-page">
+  <h1 class="section-title">Search the documentation</h1>
+  <div id="search"></div>
+</section>
+<link href="{{ '/pagefind/pagefind-ui.css' | relative_url }}" rel="stylesheet">
+<script src="{{ '/pagefind/pagefind-ui.js' | relative_url }}"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    var ui = new PagefindUI({ element: '#search', showSubResults: true, showImages: false });
+    var q = new URLSearchParams(window.location.search).get('q');
+    if (q) ui.triggerSearch(q);
+  });
+</script>
