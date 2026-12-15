@@ -70,7 +70,7 @@ A batch that repeats one key is refused with `IllegalArgumentException` instead,
 
 | | |
 |---|---|
-| When | A stored event cannot be read with this stream's type mappings: no class claims its stored type, a component the stored JSON carries no longer exists, an upcaster throws or produces a type it did not declare. The storage read succeeded; this is a poison event. `query()` and `page()` read their result in full, so they fail and return nothing. `append` reads back what it wrote, so a payload that serializes but cannot be read back fails there, with the event already stored. |
+| When | A stored event cannot be read with this stream's type mappings: no class claims its stored type, the stored JSON carries a component the record does not declare, an upcaster throws or produces a type it did not declare. The storage read succeeded; this is a poison event. `query()` and `page()` read their result in full, so they fail and return nothing. `append` reads back what it wrote, so a payload that serializes but cannot be read back fails there, with the event already stored. |
 | Carries | `getEventType()`: the type name in storage. `getReference()`: an `Optional<EventReference>` naming the stored event, so it can be fetched with `getEventById` on a raw stream. `withReference(EventReference)` returns a copy carrying one. |
 | Retry | No. |
 
