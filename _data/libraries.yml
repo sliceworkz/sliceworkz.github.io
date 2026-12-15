@@ -13,7 +13,7 @@ eventstore:
   blurb: >-
     An event store for Java on PostgreSQL, with in-memory and file storage for local development. DCB-compliant,
     with typed streams, tag queries, upcasting and crypto-shredding.
-  code_caption: Decide, then append within the boundary
+  code_caption: One decision, facts about a course and a student
   features:
     - title: Dynamic consistency boundaries
       text: A decision names the facts it relies on. The append fails only when a new fact matching them arrived meanwhile.

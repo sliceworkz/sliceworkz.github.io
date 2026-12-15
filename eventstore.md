@@ -6,17 +6,24 @@ description: An event store for Java on PostgreSQL that implements the Dynamic C
 permalink: /eventstore/
 ---
 ```java
-EventStream<CustomerEvent> stream = store.getEventStream(
-    EventStreamId.forContext("customer"), CustomerEvent.class);
+EventStream<CourseEvent> stream = store.getEventStream(
+    EventStreamId.forContext("courses"), CourseEvent.class);
 
-// pin the boundary, then read the facts within it
+// the facts this decision depends on: the course's capacity
+// and enrollments, and the student's other enrollments
+EventFilter course = EventFilter
+    .forTypes(CourseDefined.class, StudentEnrolled.class)
+    .tagged("course", "c42");
+EventFilter student = EventFilter.forTypes(
+    StudentEnrolled.class).tagged("student", "s7");
+EventFilter facts = course.or(student);
+
 EventReference head = stream.head().orElse(null);
-EventQuery read = EventQuery.of(
-    EventFilter.forTags("customer", "123")).notAfter(head);
-var facts = stream.query(read);
+EventQuery read = EventQuery.of(facts).notAfter(head);
+// ... decide on stream.query(read)
 
-// fails if a matching fact arrived meanwhile
+// fails only if a matching fact arrived meanwhile
 stream.append(AppendCriteria.of(read, head),
-    Event.of(new CustomerNameChanged("Jane"),
-             Tags.of("customer", "123")));
+    Event.of(new StudentEnrolled("c42", "s7"),
+             Tags.of("course", "c42", "student", "s7")));
 ```
