@@ -40,8 +40,8 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface); 
 .site-header .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding-top: 14px; padding-bottom: 14px; }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--ink); }
 .brand:hover { text-decoration: none; color: var(--ink); }
-.brand img.logo { height: 20px; width: auto; display: block; }
-.brand .divider { width: 1px; height: 20px; background: #e0e0df; }
+.brand img.logo { height: 26px; width: auto; display: block; }
+.brand .divider { width: 1px; height: 24px; background: #e0e0df; }
 .brand .tag { font-family: var(--mono); font-weight: 500; font-size: 11px; color: var(--muted); padding: 2px 6px; border: 1px solid #e0e0df; border-radius: 4px; }
 .mainnav { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 15px; flex: 1 1 auto; }
 .mainnav a { color: var(--body); font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
@@ -189,7 +189,7 @@ table.data .mono { font-family: var(--mono); }
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); }
 .site-footer .wrap { padding-top: 40px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 24px 48px; font-size: 14px; color: var(--muted); }
 .site-footer .about { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; }
-.site-footer .about img { height: 22px; width: auto; align-self: flex-start; }
+.site-footer .about img { height: 26px; width: auto; align-self: flex-start; }
 .site-footer .col { display: flex; flex-direction: column; gap: 8px; }
 .site-footer .col strong { color: var(--ink); }
 .site-footer .col a { display: inline-flex; align-items: center; gap: 6px; }
