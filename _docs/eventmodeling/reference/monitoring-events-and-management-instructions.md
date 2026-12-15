@@ -31,8 +31,9 @@ With no listener registered, no event is produced. Every event the context emits
   the domain stream.
 - A processor's `...Stopped` event is not emitted at shutdown: `BoundedContextStopping` covers every
   processor at once. A `...Stopped` event therefore means a processor stopped while its context is up.
-- Events stored by an older writer read back with the fields they did not carry as `null`, an empty
-  collection, `0` or `false`, as noted per field.
+- Every record ignores properties it does not know, and a field a stored event does not carry reads back as
+  `null`, an empty collection, `0` or `false`. A monitoring stream can therefore be read by a reader of
+  another version than the writer.
 
 ## Shared value records
 
