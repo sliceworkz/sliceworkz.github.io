@@ -1,6 +1,6 @@
 ---
 title: "How the libraries fit together"
-description: What Eventstore provides as the storage layer, how Eventmodeling builds on each part of it, and how the two are released together.
+description: "What Eventstore provides as the storage layer, how Eventmodeling builds on each part of it, and how the two are released together."
 library: site
 section: concepts
 order: 3

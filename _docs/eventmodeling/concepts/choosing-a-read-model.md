@@ -1,6 +1,6 @@
 ---
 title: "Choosing a read model"
-description: The ladder of read models, from a live model projected per read to background projections, caches, seeded reads and snapshots, with what each step buys, what it costs and when to climb it.
+description: "The ladder of read models, from a live model projected per read to background projections, caches, seeded reads and snapshots, with what each step buys, what it costs and when to climb it."
 library: eventmodeling
 kind: concept
 order: 3

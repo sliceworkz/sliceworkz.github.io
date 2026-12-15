@@ -1,6 +1,6 @@
 ---
 title: "Modules and artifacts"
-description: Every published Eventstore artifact, what it contains, its module name and what it puts on your classpath.
+description: "Every published Eventstore artifact, what it contains, its module name and what it puts on your classpath."
 library: eventstore
 kind: reference
 order: 5

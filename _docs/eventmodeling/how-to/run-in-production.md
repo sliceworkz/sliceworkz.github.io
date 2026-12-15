@@ -444,7 +444,7 @@ Hand each bounded context a stream of its own (open it per context, as above): `
 | `Target.instance("banking", logical, physical)` | one deployed instance |
 | `Target.process("banking", logical, physical, process)` | one JVM run |
 
-An operator — a script, or the Sliceworkz dashboard — appends:
+An operator, through a script or an admin tool, appends:
 
 ```java
 instructions.append(Event.of(new StopProcessor(
@@ -475,8 +475,6 @@ Three properties to know:
 - **Applied one at a time, in order,** on a thread of the context's own, so a slow instruction (starting a context waits for its ephemeral read models) never blocks the store's notifications. The stream keeps being read while the context is stopped — that is what lets `StartBoundedContext` bring it back — and is released by `terminate()`.
 - **Whoever can append to the stream controls the processors.** Nothing authenticates an instruction beyond the store having accepted it. Put the stream on a store with matching protection — usually the monitoring store — and protect whatever appends to it as you would a shell on the instance. Every instruction carries the tracing tags of whoever appended it, so the stream is also the record of who did what.
 
-> The Sliceworkz dashboard mounts its operator buttons (stop, restart, skip a stalled event, per instance or per context) only when it is handed the management store, and carries no authentication of its own: protect its routes in the host application before you do.
-{: .prompt-warning }
 
 ## Threads, and What an Idle Processor Costs
 

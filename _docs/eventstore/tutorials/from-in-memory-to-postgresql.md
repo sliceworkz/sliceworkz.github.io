@@ -1,6 +1,6 @@
 ---
 title: "From in-memory to PostgreSQL"
-description: Run the course enrollment from the previous tutorial on PostgreSQL, look at the tables it creates, and close everything in the right order.
+description: "Run the course enrollment from the previous tutorial on PostgreSQL, look at the tables it creates, and close everything in the right order."
 library: eventstore
 kind: tutorial
 order: 3

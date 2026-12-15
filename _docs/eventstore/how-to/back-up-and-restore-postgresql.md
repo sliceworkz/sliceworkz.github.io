@@ -1,6 +1,6 @@
 ---
 title: "Back up and restore PostgreSQL"
-description: Back an event store up physically, recognise a logical restore the store refuses, repair it, and move a store to another cluster with the importer, its bookmarks and its keys.
+description: "Back an event store up physically, recognise a logical restore the store refuses, repair it, and move a store to another cluster with the importer, its bookmarks and its keys."
 library: eventstore
 kind: how-to
 order: 10

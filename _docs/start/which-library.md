@@ -1,6 +1,6 @@
 ---
 title: "Which library do I need?"
-description: Choose between Eventstore on its own and Eventmodeling on top of it, and find where to start with each.
+description: "Choose between Eventstore on its own and Eventmodeling on top of it, and find where to start with each."
 library: site
 section: start
 order: 1

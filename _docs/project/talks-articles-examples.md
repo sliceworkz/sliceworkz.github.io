@@ -1,6 +1,6 @@
 ---
 title: "Examples, talks and articles"
-description: The runnable examples in the two repositories, what each one shows and how to run it; talks and articles are added here as they are published.
+description: "The runnable examples in the two repositories, what each one shows and how to run it; talks and articles are added here as they are published."
 library: site
 section: project
 order: 3

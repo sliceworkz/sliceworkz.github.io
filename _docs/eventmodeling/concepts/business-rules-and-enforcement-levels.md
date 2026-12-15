@@ -1,6 +1,6 @@
 ---
 title: "Business rules and enforcement levels"
-description: Why rules people may break under conditions are declared with an enforcement level, checked by the command and judged by the kernel, what each level means, and why overrides, recording and previews work the way they do.
+description: "Why rules people may break under conditions are declared with an enforcement level, checked by the command and judged by the kernel, what each level means, and why overrides, recording and previews work the way they do."
 library: eventmodeling
 kind: concept
 order: 5

@@ -1,6 +1,6 @@
 ---
 title: "Ordering and visibility on PostgreSQL"
-description: Why the PostgreSQL store orders events by transaction and position, why it hides events whose transaction may still be running, what can stall that, and what the consistency check costs as a result.
+description: "Why the PostgreSQL store orders events by transaction and position, why it hides events whose transaction may still be running, what can stall that, and what the consistency check costs as a result."
 library: eventstore
 kind: concept
 order: 3

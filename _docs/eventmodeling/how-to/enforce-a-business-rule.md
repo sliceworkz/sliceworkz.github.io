@@ -1,6 +1,6 @@
 ---
 title: "Enforce a business rule"
-description: Declare a rule with an enforcement level, check it in a command, decide who may override it, preview a command before it is submitted, bind both to HTTP, follow up an override afterwards and test all of it.
+description: "Declare a rule with an enforcement level, check it in a command, decide who may override it, preview a command before it is submitted, bind both to HTTP, follow up an override afterwards and test all of it."
 library: eventmodeling
 kind: how-to
 order: 6

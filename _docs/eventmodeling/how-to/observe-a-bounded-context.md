@@ -213,10 +213,6 @@ reports.getBookmarks().stream()
 
 The timestamp is on the storage's clock (the database server's on PostgreSQL), so `Beat.age(now)` and `overdue(now)` allow for the skew of a reader on another machine. `InstanceHeartbeat.isHeartbeat(reader)` tells a heartbeat from a processor's bookmark in a listing of the store's readers.
 
-### The Sliceworkz dashboard
-
-The Sliceworkz dashboard is a separate project: a web dashboard embedded in a Javalin host, reading eventstore stores and eventmodeling monitoring streams. Handed the monitoring store, it adds its Applications screens — a live monitor, and screens per bounded context, command, read model, automation, translator, publisher, policy, dispatcher, port and instance, built from exactly the events above. Its `DashboardModule.monitoringListener(monitoringStore)` returns a `StreamAppendingBoundedContextListener` on the `monitoring/boundedcontext` stream it reads, so the listener above writes where it looks. Handed the same store as its management store, it adds stop, restart and skip buttons that append `ManagementInstruction`s. It carries no authentication of its own; protect its routes in the host application.
-
 ## The Observer: Scopes for Metrics and Tracing
 
 A listener tells you what happened, after the fact. A metrics or tracing binding needs more: where an operation **starts**, where it **ends**, what it **answered**, and what ran **inside** it. That is `BoundedContextObserver`:

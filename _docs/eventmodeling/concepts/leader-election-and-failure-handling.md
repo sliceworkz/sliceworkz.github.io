@@ -1,6 +1,6 @@
 ---
 title: "Leader election and failure handling"
-description: Why every leader-only processor runs on one elected instance, how leases are spread and handed over safely, what the framework retries and what it stops for, and what it does not promise through a failover.
+description: "Why every leader-only processor runs on one elected instance, how leases are spread and handed over safely, what the framework retries and what it stops for, and what it does not promise through a failover."
 library: eventmodeling
 kind: concept
 order: 7

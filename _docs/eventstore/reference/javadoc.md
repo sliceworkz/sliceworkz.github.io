@@ -1,6 +1,6 @@
 ---
 title: "Javadoc"
-description: Links to the Javadoc of every published Eventstore artifact for 0.16.0, with the packages each one holds.
+description: "Links to the Javadoc of every published Eventstore artifact for 0.16.0, with the packages each one holds."
 library: eventstore
 kind: reference
 order: 6

@@ -1,6 +1,6 @@
 ---
 title: "Bounded context builder"
-description: Every method of BoundedContext.newBuilder(...) and its sub-builders, with parameters, defaults and meaning, and every check build() makes.
+description: "Every method of BoundedContext.newBuilder(...) and its sub-builders, with parameters, defaults and meaning, and every check build() makes."
 library: eventmodeling
 kind: reference
 order: 1

@@ -342,7 +342,7 @@ sealed interface CustomerEvent {
 }
 ```
 
-The caller no longer has to repeat them:
+The caller does not repeat them:
 
 ```java
 stream.append(Event.of(new CustomerRegistered("123", "John"), Tags.none()));

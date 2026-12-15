@@ -1,6 +1,6 @@
 ---
 title: "Retry a command on a conflict"
-description: Re-execute a command that lost a race with Execution.retrying(), choose how many attempts, combine it with an idempotency key, and use it inside an automation.
+description: "Re-execute a command that lost a race with Execution.retrying(), choose how many attempts, combine it with an idempotency key, and use it inside an automation."
 library: eventmodeling
 kind: how-to
 order: 3

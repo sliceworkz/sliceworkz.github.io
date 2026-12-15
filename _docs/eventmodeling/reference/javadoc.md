@@ -1,6 +1,6 @@
 ---
 title: "Javadoc"
-description: The Eventmodeling artifacts published to Maven Central, their main packages, and links to the Javadoc of each at 0.13.0.
+description: "The Eventmodeling artifacts published to Maven Central, their main packages, and links to the Javadoc of each at 0.13.0."
 library: eventmodeling
 kind: reference
 order: 7

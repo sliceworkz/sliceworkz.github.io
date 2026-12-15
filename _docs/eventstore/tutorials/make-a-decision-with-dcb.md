@@ -1,6 +1,6 @@
 ---
 title: "Make a decision with DCB"
-description: Build a small course enrollment that refuses a full course, then make two deciders collide and handle the conflict by deciding again.
+description: "Build a small course enrollment that refuses a full course, then make two deciders collide and handle the conflict by deciding again."
 library: eventstore
 kind: tutorial
 order: 2

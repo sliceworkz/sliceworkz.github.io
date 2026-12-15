@@ -1,6 +1,6 @@
 ---
 title: "Health checks and observations"
-description: The storage health checks each backend reports, and every observer callback, observation and outcome the store reports.
+description: "The storage health checks each backend reports, and every observer callback, observation and outcome the store reports."
 library: eventstore
 kind: reference
 order: 4

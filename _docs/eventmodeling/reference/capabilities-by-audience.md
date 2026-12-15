@@ -1,6 +1,6 @@
 ---
 title: "Capabilities by audience"
-description: Every capability interface a built bounded context implements, with its methods and the kind of caller that should hold it.
+description: "Every capability interface a built bounded context implements, with its methods and the kind of caller that should hold it."
 library: eventmodeling
 kind: reference
 order: 2

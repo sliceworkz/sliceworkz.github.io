@@ -1,6 +1,6 @@
 ---
 title: "Crypto-shredding"
-description: Why the store erases personal data by destroying keys instead of rewriting events, how the design is put together, what it guarantees and what it deliberately leaves to you.
+description: "Why the store erases personal data by destroying keys instead of rewriting events, how the design is put together, what it guarantees and what it deliberately leaves to you."
 library: eventstore
 kind: concept
 order: 4

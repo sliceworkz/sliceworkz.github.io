@@ -1,6 +1,6 @@
 ---
 title: "Slice types and members"
-description: The @FeatureSlice annotation, the Slice interface and its configure and start methods, the SliceType values with the rule that derives them, and the members a slice reports.
+description: "The @FeatureSlice annotation, the Slice interface and its configure and start methods, the SliceType values with the rule that derives them, and the members a slice reports."
 library: eventmodeling
 kind: reference
 order: 3

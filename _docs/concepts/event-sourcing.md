@@ -1,6 +1,6 @@
 ---
 title: "Event sourcing in one page"
-description: What event sourcing is, how state is derived from events, how decisions are made on facts, and what it costs.
+description: "What event sourcing is, how state is derived from events, how decisions are made on facts, and what it costs."
 library: site
 section: concepts
 order: 1

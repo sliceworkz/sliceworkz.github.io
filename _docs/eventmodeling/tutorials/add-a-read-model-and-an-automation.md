@@ -1,6 +1,6 @@
 ---
 title: "Add a read model and an automation"
-description: Extend the banking context with a state view that lists a customer's accounts and an automation that grants every new account a welcome bonus, then run it and watch the automation work.
+description: "Extend the banking context with a state view that lists a customer's accounts and an automation that grants every new account a welcome bonus, then run it and watch the automation work."
 library: eventmodeling
 kind: tutorial
 order: 2

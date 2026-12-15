@@ -1,6 +1,6 @@
 ---
 title: "Monitoring events and management instructions"
-description: Every BoundedContextEvent with its fields and the moment it is emitted, and every ManagementInstruction with its Target and the outcomes an instance answers with.
+description: "Every BoundedContextEvent with its fields and the moment it is emitted, and every ManagementInstruction with its Target and the outcomes an instance answers with."
 library: eventmodeling
 kind: reference
 order: 4

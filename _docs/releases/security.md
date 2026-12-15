@@ -1,6 +1,6 @@
 ---
 title: "Security and supply chain"
-description: How to report a vulnerability privately, how supported releases are kept free of known vulnerabilities, and how to verify the SBOM of a release.
+description: "How to report a vulnerability privately, how supported releases are kept free of known vulnerabilities, and how to verify the SBOM of a release."
 library: site
 section: releases
 order: 1

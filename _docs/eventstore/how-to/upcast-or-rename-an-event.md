@@ -1,6 +1,6 @@
 ---
 title: "Upcast or rename an event"
-description: Rename an event class without losing its history, change an event's shape with an upcaster, chain versions, and check the result against your stored events.
+description: "Rename an event class without losing its history, change an event's shape with an upcaster, chain versions, and check the result against your stored events."
 library: eventstore
 kind: how-to
 order: 8

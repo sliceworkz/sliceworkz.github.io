@@ -1,6 +1,6 @@
 ---
 title: "Core types"
-description: The public types an application codes against, with every method and what it does.
+description: "The public types an application codes against, with every method and what it does."
 library: eventstore
 kind: reference
 order: 1

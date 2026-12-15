@@ -1,6 +1,6 @@
 ---
 title: "Build a read model"
-description: Write and register a live read model, bound its replay, project one in the background with PublishingReadModel, read it with the position it reflects, and add a cached, seeded or snapshotted read where one is needed.
+description: "Write and register a live read model, bound its replay, project one in the background with PublishingReadModel, read it with the position it reflects, and add a cached, seeded or snapshotted read where one is needed."
 library: eventmodeling
 kind: how-to
 order: 4

@@ -1,6 +1,6 @@
 ---
 title: "Exceptions"
-description: Every exception the library throws, where it comes from, what it carries and whether retrying helps.
+description: "Every exception the library throws, where it comes from, what it carries and whether retrying helps."
 library: eventstore
 kind: reference
 order: 3

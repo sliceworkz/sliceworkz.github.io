@@ -1,6 +1,6 @@
 ---
 title: "Test a slice, then run on PostgreSQL"
-description: Test the welcome-bonus command and the customer-accounts read model with the published given/when/then bases, move the banking context onto PostgreSQL, and run the same tests against every storage.
+description: "Test the welcome-bonus command and the customer-accounts read model with the published given/when/then bases, move the banking context onto PostgreSQL, and run the same tests against every storage."
 library: eventmodeling
 kind: tutorial
 order: 3

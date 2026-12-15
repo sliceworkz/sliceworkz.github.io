@@ -1,6 +1,6 @@
 ---
 title: "Health checks and system properties"
-description: The lifecycle states of a bounded context, every check its health report carries with what makes it DEGRADED or DOWN, and every sliceworkz.eventmodeling system property with its default.
+description: "The lifecycle states of a bounded context, every check its health report carries with what makes it DEGRADED or DOWN, and every sliceworkz.eventmodeling system property with its default."
 library: eventmodeling
 kind: reference
 order: 5

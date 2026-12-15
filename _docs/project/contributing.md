@@ -1,6 +1,6 @@
 ---
 title: "Contributing"
-description: How to report an issue, build the libraries, run their tests, and send a pull request that can be merged.
+description: "How to report an issue, build the libraries, run their tests, and send a pull request that can be merged."
 library: site
 section: project
 order: 2

@@ -1,6 +1,6 @@
 ---
 title: "Storage builders and db.properties"
-description: Every setting of the three storage builders with its default, the db.properties format and where it is looked up, and the shredding key stores.
+description: "Every setting of the three storage builders with its default, the db.properties format and where it is looked up, and the shredding key stores."
 library: eventstore
 kind: reference
 order: 2

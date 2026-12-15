@@ -1,6 +1,6 @@
 ---
 title: "About"
-description: Who publishes the Sliceworkz libraries, under which license, what that license means for your application, and how to get in touch.
+description: "Who publishes the Sliceworkz libraries, under which license, what that license means for your application, and how to get in touch."
 library: site
 section: project
 order: 1

@@ -1,6 +1,6 @@
 ---
 title: "Glossary"
-description: Short definitions of the terms used across the Sliceworkz documentation, each with the page that covers it.
+description: "Short definitions of the terms used across the Sliceworkz documentation, each with the page that covers it."
 library: site
 section: concepts
 order: 4

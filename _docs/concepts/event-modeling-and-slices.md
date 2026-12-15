@@ -1,6 +1,6 @@
 ---
 title: "Event Modeling and slices"
-description: The four Event Modeling patterns, the elements of an event model, and how a vertical slice becomes a feature-slice package in Eventmodeling.
+description: "The four Event Modeling patterns, the elements of an event model, and how a vertical slice becomes a feature-slice package in Eventmodeling."
 library: site
 section: concepts
 order: 2

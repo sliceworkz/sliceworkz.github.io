@@ -1,6 +1,6 @@
 ---
 title: "Write a command"
-description: Write a command and its decision models, register it from a slice, execute it with or without a result, key it, and write an aggregate where one fits better.
+description: "Write a command and its decision models, register it from a slice, execute it with or without a result, key it, and write an aggregate where one fits better."
 library: eventmodeling
 kind: how-to
 order: 2

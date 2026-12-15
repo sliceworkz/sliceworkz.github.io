@@ -1,6 +1,6 @@
 ---
 title: "Commands and the consistency boundary"
-description: Why a command decides on decision models, what the framework checks when it appends, how a command can fail and what each failure means, and when an aggregate is the better shape.
+description: "Why a command decides on decision models, what the framework checks when it appends, how a command can fail and what each failure means, and when an aggregate is the better shape."
 library: eventmodeling
 kind: concept
 order: 2

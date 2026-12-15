@@ -1,6 +1,6 @@
 ---
 title: "Test base classes"
-description: Every published test base in sliceworkz-eventmodeling-testing, with what a subclass supplies, its given/when/then methods and its assertions.
+description: "Every published test base in sliceworkz-eventmodeling-testing, with what a subclass supplies, its given/when/then methods and its assertions."
 library: eventmodeling
 kind: reference
 order: 6
