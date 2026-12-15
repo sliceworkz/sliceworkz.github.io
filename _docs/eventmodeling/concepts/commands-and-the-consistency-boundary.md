@@ -1,479 +1,171 @@
 ---
 title: "Commands and the consistency boundary"
-description: "How a command decides on history, raises domain events and gets its append checked against everything it read"
+description: Why a command decides on decision models, what the framework checks when it appends, how a command can fail and what each failure means, and when an aggregate is the better shape.
 library: eventmodeling
 kind: concept
 order: 2
+related:
+  - /eventmodeling/how-to/write-a-command/
+  - /eventmodeling/how-to/retry-a-command-on-a-conflict/
+  - /eventstore/concepts/dcb-and-aggregates/
 ---
 
 A command is the write side of a *state change* slice: it reads the history it needs, decides, and raises
-domain events. This guide covers how to write one, what the framework does around it — above all the
-consistency boundary that makes its decision safe under concurrency — what it can throw and what to do
-about each, and the second checked write path the framework offers, aggregates.
+domain events. This page explains what the framework does around that decision, above all the
+consistency boundary that keeps it safe when other writers append at the same time, and why the pieces
+are shaped the way they are. The practical side, with the code, is
+[Write a command](/eventmodeling/how-to/write-a-command/).
 
-The samples use the banking domain of the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/), extended with
-deposits, withdrawals and a monthly closing. The repository's own
-[banking example](https://github.com/sliceworkz/eventmodeling/tree/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking)
-is the fuller version to copy from.
+## Select, check, raise
 
-## The Shape of a Command
+Every command that decides has the same three steps:
 
-Every command has the same three steps: **select decision models, check, raise.**
+1. **Select decision models**: small projections the command builds for this one execution, each naming
+   the events it decides on.
+2. **Check**: reject what history says is not allowed, with a `BusinessException`.
+3. **Raise**: the events the decision produced, appended together after the command returns.
 
-```java
-public record DepositCommand ( AccountId accountId, BigDecimal amount, String description, Overrides overrides )
-        implements Command<BankingDomainEvent>, Overriding {
+The steps are fixed because the first one does more than read. `context.decisionModels(...)` projects the
+models **and** records exactly what was read. That record becomes the condition the append is checked
+against. A command that reads history any other way decides on facts nobody will check.
 
-    public DepositCommand {
-        if ( accountId == null || amount == null || amount.signum() <= 0 ) {
-            throw new IllegalArgumentException("a deposit needs an account and a positive amount");
-        }
-        overrides = ( overrides == null ) ? Overrides.none() : overrides;
-    }
+That is also why a command never decides on a read model. `context.read(...)` exists for lookups the raised
+events do not depend on, but a read model read there is outside the boundary: an event it was projected
+from can be superseded between the read and the append, and the append still succeeds. The rule of thumb is
+**read models are for screens and integrations, decision models are for commands.**
 
-    public DepositCommand ( AccountId accountId, BigDecimal amount, String description ) {
-        this(accountId, amount, description, Overrides.none());
-    }
+A command whose decision depends on no earlier fact (opening an account with a fresh id) says so with
+`noDecisionModels()`: nothing is read and the append is not guarded. A command that calls neither method
+has nowhere to raise events, so it appends nothing. Treating that as success rather than an error is
+deliberate: a command that reads, finds nothing to do and returns has a fully determined outcome.
 
-    @Override
-    public void execute ( CommandContext<BankingDomainEvent, BankingDomainEvent> context ) {
-        var account = new AccountBalanceDecisionModel(accountId);
-        var result = context.decisionModels(account);           // 1. select: projects AND pins the boundary
+## The consistency boundary
 
-        BusinessException.when(!account.accountExists(), "Account does not exist");   // 2. check
-        BusinessException.when(account.isClosed(), "Account is closed");
-
-        BigDecimal balanceAfter = account.balance().add(amount);
-
-        context.check(ORIGIN_OF_FUNDS_EXPLAINED, amount.compareTo(ORIGIN_OF_FUNDS_AMOUNT) > 0,
-            "A deposit of " + amount + " is above " + ORIGIN_OF_FUNDS_AMOUNT + ": explain where the money comes from");
-
-        context.check(BALANCE_WITHIN_GUARANTEE, balanceAfter.compareTo(GUARANTEED_BALANCE) > 0,
-            "The balance would become " + balanceAfter + ", above the guaranteed " + GUARANTEED_BALANCE);
-
-        result.raiseEvent(new MoneyDeposited(accountId, amount, description, context.ruleViolations()),   // 3. raise
-            ACCOUNT.tag(accountId));
-    }
-}
-```
-
-- **The command is a record of its inputs.** The constructor rejects a malformed request before any
-  history is read — no null account, no negative amount — with an `IllegalArgumentException`. Everything
-  the command needs comes in through the constructor, including "now" when a rule depends on the day: a
-  command that takes the date rather than reading a clock is a command a test can pin.
-- **`context.decisionModels(...)` projects the models and hands back the `CommandResult`** the events are
-  raised on. Raised events are appended together, in one append, after `execute` returns.
-- **A rejection is a `BusinessException`.** `BusinessException.when(condition, message)` throws when the
-  condition holds; `BusinessException.because(message)` throws unconditionally.
-- **The `context.check(...)` lines are business rules with an enforcement level** — rules people may
-  break under conditions, judged by the kernel after the command ran. They have their own guide,
-  [Business Rules and Enforcement Levels](/eventmodeling/concepts/business-rules-and-enforcement-levels/). A command without such
-  rules simply leaves them out.
-
-Register the command from the slice's `configureCommand`. That is declarative — commands are instantiated
-by their caller — but it makes the slice a state change and lists the command from startup:
-
-```java
-@FeatureSlice(chapter = "Transactions")
-public class DepositFeatureSlice implements Slice<Banking> {
-
-    @Override
-    public void configureCommand ( BoundedContextBuilder<Banking> builder ) {
-        builder.command(DepositCommand.class);
-        builder.businessRules(ORIGIN_OF_FUNDS_EXPLAINED, BALANCE_WITHIN_GUARANTEE);
-    }
-}
-```
-
-### Executing a command
-
-Application code holds the narrow capability type, `BankingApi`, not the whole context (see
-[Who May Do What](/eventmodeling/concepts/who-may-do-what/)), and executes through it:
-
-```java
-Optional<EventReference> deposited = bank.execute(new DepositCommand(account, new BigDecimal("100"), "salary"));
-```
-
-`execute` answers the reference of the **last event the command appended**. It is empty when the command
-raised nothing, and when an idempotent repeat was swallowed (see below) — in both cases nothing was
-appended by this call.
-
-When the caller needs to know something the command decided — a freshly minted id, typically — the
-command implements `CommandWithResult<D, R>` instead, and `execute` returns a
-`CommandExecutionResult<R>` carrying both the response and the event reference:
-
-```java
-public record OpenAccountCommand ( CustomerId customerId, LocalDate date ) implements CommandWithResult<BankingDomainEvent, AccountId> {
-
-    @Override
-    public AccountId execute ( CommandContext<BankingDomainEvent, BankingDomainEvent> context ) {
-        var result = context.noDecisionModels();          // a fresh id: no history to decide on
-
-        AccountId accountId = ACCOUNT.newId();
-        result.raiseEvent(new AccountOpened(accountId, customerId, date),
-                ACCOUNT.tag(accountId), CUSTOMER.tag(customerId));
-
-        return accountId;
-    }
-}
-
-CommandExecutionResult<AccountId> opened = bank.execute(new OpenAccountCommand(customer, today));
-AccountId account = opened.response();
-```
-
-This is how a caller learns what a command decided. Reading the event back out of the stream by the
-returned reference is not: the context offers no stream access to application code, on purpose.
-
-## The Command Context
-
-`CommandContext<D, D>` is everything a command gets:
-
-| Method | What it is for |
-|---|---|
-| `decisionModels(DecisionModel...)` | project the models the decision is made on, pin the consistency boundary, get the `CommandResult` |
-| `noDecisionModels()` | the declaration that this command's append needs no guard; also gets the `CommandResult` |
-| `actor()` | who the command is executed for — the actor of the `Tracing` bound for the call, empty without one |
-| `read(ReadModelClass.class, params...)` | an auxiliary lookup of a live read model — **outside** the boundary |
-| `check(rule, violated, message)` | check a business rule with an enforcement level |
-| `ruleViolations()` | the violations the execution goes ahead with, to record in the payload |
-| `justifies(...)` / `enforces(...)` | settle a post-justified override or a deferred enforcement |
-
-And `CommandResult` is what events are raised on: `raiseEvent(event, Tag...)` or `raiseEvent(event, tags)`,
-or `raiseEvent(event, tags, idempotencyKey)` for an event keyed by hand, plus the idempotency key setting
-described below. Tags come from the entities: `ACCOUNT.tag(accountId)`, or `ACCOUNT.tag(a), CUSTOMER.tag(c)`
-for an event about several (see [Entities, Typed Ids and Tags](/eventmodeling/how-to/tag-events-with-entities/)).
-
-> **Decide on decision models, never on `context.read(...)`.** A read model read through the context is
-> not part of the consistency boundary: one of the events it was projected from can be superseded between
-> the read and the append, and the append still succeeds. Use it for lookups the raised events do not
-> depend on. Anything a decision depends on belongs in a `DecisionModel`.
-{: .prompt-warning }
-
-A command that calls **neither** `decisionModels(...)` nor `noDecisionModels()` has no `CommandResult`
-to raise events on, so it decided on nothing and raised nothing: its execution appends nothing and
-succeeds. That is the ordinary shape of a command that reads, finds nothing to do and returns early.
-
-## Decision Models
-
-A `DecisionModel<D>` is a projection a command instantiates inline: `eventFilter()` scoped by tags to the
-entity, `when(Event<D>)` folding the state, and accessors for the checks.
-
-```java
-public class AccountBalanceDecisionModel implements DecisionModel<BankingDomainEvent> {
-
-    private final AccountId accountId;
-
-    private boolean exists;
-    private boolean closed;
-    private BigDecimal balance = BigDecimal.ZERO;
-
-    public AccountBalanceDecisionModel ( AccountId accountId ) {
-        this.accountId = accountId;
-    }
-
-    @Override
-    public EventQuery initQuery ( ) {
-        // the savepoint: the newest of the opening and the month closings, nothing older
-        return EventQuery.of(EventFilter.forTypes(AccountOpened.class, MonthClosed.class).tagged(ACCOUNT.tag(accountId)))
-                         .backwards().limit(1);
-    }
-
-    @Override
-    public EventFilter eventFilter ( ) {
-        // the movements after it; the savepoint types stay out
-        return EventFilter.forTypes(MoneyDeposited.class, MoneyWithdrawn.class, AccountClosed.class)
-                          .tagged(ACCOUNT.tag(accountId));
-    }
-
-    @Override
-    public void when ( Event<BankingDomainEvent> event ) {
-        switch ( event.data() ) {
-            case AccountOpened opened -> exists = true;
-            case MonthClosed month -> { exists = true; balance = month.closingBalance(); }
-            case MoneyDeposited deposit -> balance = balance.add(deposit.amount());
-            case MoneyWithdrawn withdrawal -> balance = balance.subtract(withdrawal.amount());
-            case AccountClosed accountClosed -> closed = true;
-            default -> { }
-        }
-    }
-
-    public boolean accountExists ( ) { return exists; }
-    public boolean isClosed ( ) { return closed; }
-    public BigDecimal balance ( ) { return balance; }
-}
-```
-
-The `initQuery()` is optional and implements the [savepoint pattern](/eventstore/how-to/use-the-savepoint-pattern/):
-it finds the newest `MonthClosed` (or the opening, for an account that has not closed a month yet), and
-`eventFilter()` then selects only the movements after it. Without it the model replays the account's whole
-history on every command. The two name **disjoint** event types, so a savepoint is never folded
-twice.
-
-`eventFilter()` is the one method a decision model must implement; `eventQuery()` defaults to reading that
-filter forward. Override `eventQuery()` only for a model that reads otherwise — the newest event,
-backwards with a limit of one — and build it on the filter: `EventQuery.of(eventFilter()).backwards().limit(1)`.
-
-[`ActivePeriodDecisionModel`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/currentperiod/ActivePeriodDecisionModel.java)
-is the full version of this model.
-
-A decision model is cheap to make and lives for one execution: construct it inside `execute`, from the
-command's inputs. A command can use several — `context.decisionModels(account, exceptionsToday)` — and
-they are read against one shared boundary.
-
-**Several models share their reads.** Each savepoint model's `initQuery()` is read on its own first. The
-savepoint models' forward reads are then merged into one: each model's filter is narrowed to the events
-*after* the savepoint it found (an `after` bound on its items), the filters are united — each item keeping
-its own bounds — and every event read is handed to each model whose filter matches it. Each model still
-sees exactly what its own read would have returned, with fewer round trips. Bounded filters merge only
-with bounded ones, so plain models share a read of their own, and a model whose `eventQuery()` reads
-backwards or with a limit keeps a read of its own.
-
-## The Consistency Boundary
-
-What makes a decision model more than a lookup is what `context.decisionModels(...)` does around it.
-This is the [Dynamic Consistency Boundary](https://dcb.events/) of the
-[EventStore](/eventstore/how-to/append-events/), applied for you:
+This is the [Dynamic Consistency Boundary](https://dcb.events/) of the eventstore, applied for you:
 
 1. **The head of the domain stream is taken first**, before any model is read.
-2. **Every model read is bounded at that head** — `notAfter(head)`, the eventstore's read bound — so all of
-   them see the same moment, however many reads the command makes.
-3. **The raised events are appended with that head as the expected reference**, and with a lock filter
-   that is the **union of every filter a model was read with** — each model's `eventFilter()`, and the
+2. **Every model read is bounded at that head**, so all of them see the same moment however many reads
+   the command makes.
+3. **The raised events are appended with that head as the expected position**, and with a condition that
+   is the **union of every filter a model was read with**: each model's `eventFilter()`, and the
    `initQuery()` filter of a model using a savepoint.
-4. **If an event matching that filter was appended after the head, the append fails** with an
+4. **If an event matching that condition was appended after the head, the append fails** with an
    `OptimisticLockingException`, and nothing is stored.
 
-So the check at append time re-asks exactly the question the command decided on. A deposit landing on
-the account between the read and the append conflicts; a deposit on another account does not.
+So the check at append time asks again exactly the question the command decided on. A deposit landing on
+the account between the read and the append conflicts. A deposit on another account does not.
 
-Three details are worth knowing:
+### Why the head is taken first
 
-- **The savepoint query is locked on too.** "The newest closing is March" is a fact the command decided
-  on as much as the movements after it. A `MonthClosed` landing after the read conflicts, whether or not
-  the model found a savepoint. You do not widen `eventFilter()` with the savepoint types to get this — keep
-  the two disjoint and the framework locks on both.
-- **An empty boundary is still a boundary.** On an empty stream the head is absent, and the check reads
-  "I decided on nothing matching" — any matching event appended meanwhile conflicts. This is what makes
-  uniqueness checks work (see [Where a Validation Goes](/eventmodeling/concepts/where-validations-go/)).
-- **The pin is a read bound, never a filter bound.** A model's own `after` and `until` say what is relevant,
-  so they go into the lock filter as they are, and the eventstore's `AppendCriteria` prunes them against
-  the head: an item `until` the head or earlier can match nothing appended later and drops out, and an
-  `after` at or before the head — a savepoint model's lower bound — is dropped, since every event after the
-  head is after it too. A model bounded on a closed period therefore adds nothing to the check.
+A command reads more than once whenever it has several decision models, or one with a savepoint, and
+nothing makes a group of reads atomic. Taken first and shared by every read, the head puts any event that
+lands between two reads *after* the expected position for all of them, so the check sees it. A position
+taken from one read would belong to that read alone and leave a window open for the others.
 
-Pinning the head first also keeps the check cheap: on PostgreSQL the check only walks the events appended
-*during* the command, not everything the stream received since the entity last changed (see
-[Stream Design and Performance](/eventstore/concepts/stream-design-and-performance/)).
+It also keeps the check cheap. On PostgreSQL the check walks the events appended after the expected
+position. Pinned at the head, that is only what arrived while the command ran, not everything the context
+appended since the entity last changed (see
+[Stream design and performance](/eventstore/concepts/stream-design-and-performance/)). Taking the head
+costs one index lookup and reads no payload, so it cannot fail on an unreadable event at the end of the
+stream.
 
-## Three Ways a Command Fails
+### Why the savepoint read is part of the condition
+
+A model with a savepoint decides on two reads: "the newest month closing is March" and "these are the
+movements after it". Both are facts the command relies on, often stamped into the events it raises. The
+savepoint pattern asks the two reads to name **different** event types, so the types most able to
+invalidate the decision are exactly the ones the forward filter leaves out. Locking on the forward filter
+alone would admit a `MonthClosed` that landed after the read, silently. The framework therefore locks on
+both, whether or not a savepoint was found.
+
+The alternative, asking each model to add its savepoint types to its own filter, loses twice: forgetting it
+is silent, and adding them folds the savepoint twice. There is no setting to opt out: it would be a second,
+easy-to-miss way to switch the check off.
+
+### What else follows from it
+
+- **An empty boundary is still a boundary.** On an empty stream there is no head, and the check reads "I
+  decided on nothing matching". Any matching event appended meanwhile conflicts. This is what makes
+  uniqueness checks work (see [Where a validation goes](/eventmodeling/concepts/where-validations-go/)).
+- **The head bounds the reads, never the filters.** A model's own `after` and `until` bounds say what is
+  relevant, so they go into the condition as they are, and the eventstore drops what cannot match anything appended later:
+  a model bounded on a closed period adds nothing to the check.
+- **Several models share their reads.** Each savepoint is read on its own first. The forward reads are then
+  merged into one where they can be: each model's filter narrowed to the events after its savepoint, the
+  filters united, every event handed to each model whose filter matches it. Each model still sees exactly
+  what its own read would have returned, with fewer round trips.
+- **Contention follows the filters.** Two commands conflict only when one appends what the other read. A
+  filter wider than the decision needs (every withdrawal instead of this account's) makes unrelated
+  commands conflict.
+
+## Three ways a command fails
 
 | Exception | Thrown | Means | Retry? |
 |---|---|---|---|
 | `IllegalArgumentException` | by the command's constructor, before any read | the request is malformed | never |
-| `BusinessException` | by the command, after projecting | history says no | never — the answer *is* no |
-| `OptimisticLockingException` | by the append | new relevant facts appeared since the decision | yes — re-execute, which re-projects and re-decides |
+| `BusinessException` | by the command, after projecting | history says no | never: the answer *is* no |
+| `OptimisticLockingException` | by the append | new relevant facts appeared since the decision | yes: execute again, which reads and decides again |
 
-All three reach the caller unchanged. A business rule rejected by the kernel is a
-`RuleViolationException`, which *is* a `BusinessException`, so everything said here holds for it too.
+All three reach the caller unchanged. A business rule rejected by the kernel throws a
+`RuleViolationException`, which *is* a `BusinessException`, so the same holds for it.
 
-> **Reject with `BusinessException`, never with `IllegalStateException`.** The kernel tells a rejection
-> from a bug by its type. An `IllegalStateException` thrown for a business rule is reported as a failure,
-> with a stack trace, next to the real bugs a dashboard alerts on.
-{: .prompt-tip }
-
-Each outcome is also reported to the context's listeners as a `BoundedContextEvent`, so a monitoring
-stream sees every execution without the caller having to log anything:
+The split between the second and the rest matters beyond the caller. The kernel recognises a rejection by
+the exception the command threw and reports it as `CommandRejected`, with the reason and no stack trace. Any
+other exception is `CommandFailed`, with type, message and stack trace. A rule thrown as an
+`IllegalStateException` cannot be told apart from a bug, and monitoring that alerts on failures would page
+someone for every customer with insufficient funds. Alert on `CommandFailed`; chart `CommandRejected` by
+command and reason.
 
 | Event | Outcome |
 |---|---|
 | `CommandExecuted` | appended (or nothing to append); carries the references of the raised events |
-| `CommandRejected` | a `BusinessException`: carries the reason and, for a rejection on business rules, the rule judgements — no stack trace |
-| `CommandFailedOnOptimisticLocking` | a DCB conflict; carries the expected last event |
-| `CommandFailed` | anything else: type, message and stack trace |
+| `CommandRejected` | a `BusinessException`: the reason and, on business rules, the judgements |
+| `CommandFailedOnOptimisticLocking` | a conflict; carries the expected position |
+| `CommandFailed` | anything else |
 
-Alert on `CommandFailed`; chart `CommandRejected` by command and reason. One subtlety: a rejection is
-recognised by the exception **the command itself** threw. A `BusinessException` thrown from inside a
-decision model's `when` arrives wrapped by the projector and is reported as `CommandFailed` — a rule judged
-while history is read is a rule in the wrong place. Decision models fold; commands judge.
+A rejection is recognised only when the command itself threw it. A `BusinessException` thrown from inside a
+decision model's `when` arrives wrapped by the projector and is reported as a failure, on purpose: a rule
+judged while history is being read is a rule in the wrong place. Decision models fold; commands judge.
 
-## How a Command Is Executed: `Execution`
+## Why a conflict is retried by executing again
 
-`execute(command)` runs a command once, with no idempotency key. Everything else about *how* it runs is one
-value, an `Execution`, passed beside the command — the way an `EventQuery` says how a filter is read:
+A conflict means the decision was made on facts that have since changed. The only correct response
+is to read them again and decide again. Retrying the append with the old decision is exactly the mistake
+the check exists to prevent, and it is the natural one to make in a hand-written loop.
 
-```java
-bank.execute(command);                                              // once, no key
-bank.execute(command, Execution.retrying());                        // re-executed on a conflict
-bank.execute(command, Execution.retrying(RetryPolicy.of(5)));       // ... up to five attempts
-bank.execute(command, Execution.idempotent(requestId));             // a repeat is swallowed
-bank.execute(command, Execution.idempotent(requestId).withRetry()); // both
-```
+So the framework writes the loop once: `execute(command, Execution.retrying())` builds a fresh context per
+attempt and re-projects every decision model. Only `OptimisticLockingException` is retried. A retry that
+ends in a `BusinessException` is the loop working: on the new facts, the answer became no. There is no
+delay between attempts, because a conflict is cleared by reading, not by waiting; a boundary that keeps
+conflicting is a hot boundary to widen or spread over entities.
 
-It works the same for `Command` and `CommandWithResult`.
+How an execution is retried and keyed is one value, an `Execution`, passed beside the command, the way an
+`EventQuery` says how a filter is read. The alternative, an `executeWithRetry` beside `execute` with an
+overload per combination of key and policy, spread one choice over two method names and many signatures.
+[Retry a command on a conflict](/eventmodeling/how-to/retry-a-command-on-a-conflict/) has the details.
 
-## Retrying a Conflict
+## Why an idempotency key becomes a key per event
 
-An `OptimisticLockingException` is the routine DCB outcome under contention, and the answer is always the
-same: execute again, which builds a fresh context, re-projects the models and re-decides on the new facts.
-`Execution.retrying()` is that loop, written once:
+A caller that may send a request twice gives it an idempotency key, and the store swallows a repeat. The
+store holds a key **per event**, scoped to the stream, and refuses a batch that repeats one. A command
+raising several events therefore turns one key into `<key>/1`, `<key>/2`, … in raise order. That buys the
+store's batch rule whole: a repeat finds every derived key and is swallowed as a whole, and a re-execution
+under the same key that raises a *different* set of events mixes stored keys with new ones, which the store
+refuses with an `IdempotencyKeyConflictException` rather than storing half a decision.
 
-```java
-Optional<EventReference> deposited =
-    bank.execute(new DepositCommand(account, new BigDecimal("100"), "salary"), Execution.retrying(RetryPolicy.of(5)));
-```
+Keying by position holds only for a command that raises the same events in the same order each time. One
+whose number of events varies keys each event itself, from what the event is about.
 
-`Execution.retrying()` uses `RetryPolicy.DEFAULT`, three attempts; `withRetry()` adds the same to an
-idempotent execution.
+How a command treats a caller's key (required, refused, preferred over its own, ignored) is the command's
+choice, one call on its `CommandResult`. The alternative, a separate method per behaviour, hid one question
+about one key behind several unrelated-looking features.
 
-- **Only `OptimisticLockingException` is retried.** A `BusinessException`, an `IllegalArgumentException`
-  or a storage failure propagates from the attempt that raised it. A retry that ends in a
-  `BusinessException` is the helper working: the re-decide on the new facts said no.
-- **When the attempts run out, the last conflict is rethrown unchanged**, the earlier ones attached as
-  suppressed exceptions, so existing `catch ( OptimisticLockingException e )` code keeps working.
-- **There is no delay between attempts.** A conflict is cleared by re-reading, not by waiting. A boundary
-  that keeps conflicting is a hot boundary — widen it or spread it over entities rather than backing off.
-- **The same command instance is re-executed.** Keep commands immutable and build decision models inside
-  `execute`, never in the constructor — a model filled in on the first attempt would carry stale state
-  into the second.
-
-Each attempt is an execution of its own and is reported as one: a retried command shows one
-`CommandFailedOnOptimisticLocking` per conflicted attempt before its final outcome.
-
-## Idempotency Keys
-
-A caller that may send the same request twice — a client retrying a timed-out HTTP call, an automation
-handed the same todo item again — gives the execution an idempotency key:
-
-```java
-Optional<EventReference> first  = bank.execute(new DepositCommand(account, new BigDecimal("50"), "gift"), Execution.idempotent("request-4711"));
-Optional<EventReference> repeat = bank.execute(new DepositCommand(account, new BigDecimal("50"), "gift"), Execution.idempotent("request-4711"));
-// first is present, repeat is empty: nothing was appended the second time
-```
-
-The store holds the key per event, scoped to the stream, and swallows a repeat silently. Derive the key
-from **the request** — a client-generated request id, the id of the todo item being handled — and never
-from the attempt: a key minted per attempt is a fresh key every time and de-duplicates nothing. The same
-key is carried into every attempt of a retrying execution, which is safe because a conflicted append stored
-nothing.
-
-A command raising **several** events turns one command-level key into one key per event: the events get
-`<key>/1`, `<key>/2`, … in raise order. A repeat then finds every key stored and is swallowed whole. A
-re-execution under the same key that raises a *different* set of events is refused with an
-`IdempotencyKeyConflictException` and stores nothing — it cannot be a retry. The derivation is by
-position, so a command whose number of events varies keys each event itself with
-`raiseEvent(event, tags, key)`, from what that event is about.
-
-The command decides how it treats a caller's key with one choice on the `CommandResult`,
-`idempotencyKey([key, ]CallerKey)`:
-
-| Call | No key from the caller | A key from the caller |
-|---|---|---|
-| *(none)* | no key | the caller's |
-| `idempotencyKey(CallerKey.REQUIRED)` | refused | the caller's |
-| `idempotencyKey(CallerKey.REFUSED)` | no key | refused |
-| `idempotencyKey(key, CallerKey.PREFERRED)` | the command's | the caller's |
-| `idempotencyKey(key, CallerKey.IGNORED)` | the command's | the command's |
-| `idempotencyKey(key, CallerKey.REFUSED)` | the command's | refused |
-
-A refusal is an `IllegalStateException`, before anything is appended: the command and its caller disagree
-about who keys the execution, which is a bug in one of them.
-
-## Tracing: Who, Through What, in Which Flow
-
-A `Tracing` says who a call is for: the actor, the channel and the correlation id of the flow the command
-is part of. The kernel writes them as tags (`x-actor`, `x-channel`, `x-correlation-id`, …) on every event
-the command appends, and the command can read the actor through `context.actor()` — which is how a command
-decides who may override a rule.
-
-A tracing is never a parameter: it is **bound** to the thread with `TracingScope`, and every call made
-inside the scope runs under it:
-
-```java
-Tracing alice = Tracing.actorAndChannel("alice", "counter");
-try ( TracingScope asAlice = TracingScope.bind(alice) ) {
-    bank.execute(new WithdrawCommand(account, new BigDecimal("250"), "kitchen", today, Overrides.of(NO_OVERDRAFT.id())));
-}
-
-// or, in the middle of an expression
-Optional<EventReference> ref = TracingScope.call(alice, () -> bank.execute(command));
-```
-
-`TracingScope.call(tracing, supplier)` and `run(tracing, runnable)` bind it for the work and restore what
-was bound before, also when the work throws. Without a bound tracing, the command starts a fresh flow with
-no actor. An HTTP layer typically binds the tracing built from the authenticated user once per request.
-
-covers correlation across commands, automations and translators.
-
-## Aggregates: the Second Checked Write Path
+## Aggregates: the second checked write path
 
 Decision models are the DCB way: each command picks the facts it needs, across whatever entities they
-concern. The framework also supports the classic way, an **aggregate**: an object loaded for one
-identity, holding its state, whose methods raise events. Both paths are checked; they draw the boundary
-differently.
-
-```java
-public class AccountAggregate implements Aggregate<BankingDomainEvent> {
-
-    private AggregateContext<BankingDomainEvent> context;
-    private boolean opened;
-    private BigDecimal balance = BigDecimal.ZERO;
-
-    @Override
-    public void setContext ( AggregateContext<BankingDomainEvent> context ) {
-        this.context = context;
-    }
-
-    @Override
-    public void when ( Event<BankingDomainEvent> event ) {
-        switch ( event.data() ) {
-            case AccountOpened opened -> this.opened = true;
-            case MoneyDeposited deposit -> balance = balance.add(deposit.amount());
-            case MoneyWithdrawn withdrawal -> balance = balance.subtract(withdrawal.amount());
-            default -> { }
-        }
-    }
-
-    public void withdraw ( BigDecimal amount, String description ) {
-        BusinessException.when(!opened, "Account does not exist");
-        BusinessException.when(balance.compareTo(amount) < 0, "Insufficient balance");
-        // appended at once, tagged with the identity, guarded by the last event this instance saw
-        context.raiseEvent(new MoneyWithdrawn(ACCOUNT.idIn(context.identity()).orElseThrow(), amount, description));
-    }
-
-    public BigDecimal balance ( ) {
-        return balance;
-    }
-}
-```
-
-Register it from a slice with `builder.aggregate(AccountAggregate.class)`, and load it by its identity
-through the `aggregate` capability, which `BankingApi` carries:
-
-```java
-AccountAggregate account = bank.aggregate(AccountAggregate.class, Tags.of(ACCOUNT.tag(accountId)));
-account.withdraw(new BigDecimal("10"), "coffee");
-```
-
-- **The identity is a set of tags.** Loading replays the events carrying those tags — by default of any
-  type — and every event the aggregate raises is tagged with the identity.
-- **`eventFilter(Tags identity)` decides both what the aggregate reads and what its append checks.** The
-  default is `EventFilter.forTags(identity)`. Override it to leave out events that can change none of the
-  aggregate's decisions: an event it leaves out is neither read nor checked.
-  Because read and check are one filter, an aggregate that narrows its read is never blocked by an event it
-  does not read.
-- **`raiseEvent` appends immediately**, checked against the last event the instance has seen. An instance
-  that has fallen behind — loaded before another instance appended — gets an `OptimisticLockingException`.
-  `context.updateFromStream()` catches it up; loading it again does the same.
-- **Several events at once** go through `raiseEvents(List)`, or `eventAppender()` to stage events with
-  `add(...)` and append them atomically with `append()`. `raiseEvent(event, key)` and
-  `add(event, key)` take an idempotency key.
-- **Snapshots** make loading a long-lived aggregate cheap: the aggregate implements
-  `SnapshotCapable<S>` (`takeSnapshot`, `fromSnapshot`, `version`), you provide a `SnapshotStorage<S>`,
-  and register it with
-  `builder.aggregate(X.class).snapshots(storage).eventCountThreshold(100).readAndWrite()`. A snapshot
-  whose version does not match is ignored and the aggregate is rebuilt from its events.
-
-Which to reach for:
+concern. The framework also supports the classic way, an **aggregate**: an object loaded for one identity
+(a set of tags), holding its state, whose methods raise events. Both paths are checked; they draw the
+boundary differently.
 
 | | Decision models (DCB) | Aggregate |
 |---|---|---|
@@ -483,58 +175,40 @@ Which to reach for:
 | Contention | only on relevant facts | on any change to the identity |
 | Business rules with enforcement levels, `evaluate(...)` previews | yes | no |
 
-Decision models are the framework's primary path: a boundary drawn per decision conflicts only on facts
-that matter to it, and it can span two entities — a transfer between two accounts — which an aggregate
+Decision models are the framework's primary path. A boundary drawn per decision conflicts only on facts
+that matter to it, and it can span two entities (a transfer between two accounts), which an aggregate
 cannot. An aggregate suits a team that already thinks in aggregates, or an entity whose rules genuinely
-cover all of its history. The eventstore's [Aggregates and DCB](/eventstore/concepts/dcb-and-aggregates/) discusses the
-trade-off at length.
+cover all of its history.
 
-## Testing a Command
+One rule keeps an aggregate correct when it narrows what it reads: `eventFilter(Tags identity)` decides
+both what the aggregate reads **and** what its append is checked against. If the check covered every event
+with the identity's tags while the read left some out, an event the aggregate never read would conflict
+every append and every retry, and the aggregate could never append again. The eventstore's
+[DCB and aggregates](/eventstore/concepts/dcb-and-aggregates/) discusses the trade-off at length.
 
-The published `CommandTest` base runs a command against seeded history:
+## Who and in which flow
 
-```java
-public class WithdrawCommandTest extends CommandTest<BankingDomainEvent, BankingInboundEvent, BankingOutboundEvent> {
+A command is executed for someone, through some channel, as part of a flow. That is a `Tracing`, and it is
+**bound to the thread** for the call with `TracingScope`, never passed as an argument. An HTTP layer binds
+it once per request, and every capability called on that thread picks it up. The alternative, a `Tracing`
+parameter beside every capability method, doubled every overload set, and a caller passing it to one call
+and not the next would split its own flow without noticing.
 
-    @Test
-    void withdrawsWhenTheBalanceAllows ( ) {
-        given()
-            .event(new AccountOpened(ACCOUNT_1, CUSTOMER.id("cust-1"), TODAY), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
-            .event(new MoneyDeposited(ACCOUNT_1, new BigDecimal("100"), "salary"), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
-            .when(new WithdrawCommand(ACCOUNT_1, new BigDecimal("40"), "groceries", TODAY, Overrides.none()))
-            .then()
-            .event(new MoneyWithdrawn(ACCOUNT_1, new BigDecimal("40"), "groceries"), Tags.of(ACCOUNT.tag(ACCOUNT_1)));
-    }
-
-    @Test
-    void rejectsAWithdrawalFromAnUnknownAccount ( ) {
-        given()
-            .when(new WithdrawCommand(ACCOUNT_1, new BigDecimal("10"), "nothing to take it from", TODAY, Overrides.none()))
-            .then()
-            .businessError("Account does not exist");
-    }
-
-    // domainEventType(), inboundEventType() and outboundEventType() return the three event classes
-}
-```
-
-Seed events with the tags production gives them — a decision model selects by tag, so an untagged seed is
-invisible to it. `businessError(message)` asserts the rejection is a `BusinessException`, so a rule thrown
-as the wrong type fails the test. `AggregateTest` does the same for aggregates:
-`given(Tags.of(ACCOUNT.tag(id))).events(...).when(account -> account.withdraw(...)).then()...`.
-[Testing Feature Slices](/eventmodeling/how-to/test-slices/) covers both, and running them against every
-storage backend.
+The kernel writes the actor, channel and correlation id as tags on every event the command appends. The
+command reads the actor with `context.actor()`, which is how it decides who may override a rule.
 
 ## Summary
 
 | | Use |
 |---|---|
 | A state change | `Command<D>`: decision models, `BusinessException.when`, `raiseEvent` |
-| A caller needing what was decided | `CommandWithResult<D, R>` → `CommandExecutionResult<R>` |
-| History to decide on | `DecisionModel` built inside `execute`, savepoint `initQuery()` to bound the replay |
+| A caller needing what was decided | `CommandWithResult<D, R>`, answered as `CommandExecutionResult<R>` |
+| History to decide on | a `DecisionModel` built inside `execute`; a savepoint `initQuery()` to bound the replay |
 | No history needed | `noDecisionModels()` |
-| A lookup the decision does not depend on | `context.read(...)` — outside the boundary |
-| A conflict | `execute(command, Execution.retrying([policy]))` |
-| The same request twice | `Execution.idempotent(key)`, a key derived from the request |
+| A lookup the decision does not depend on | `context.read(...)`, outside the boundary |
+| A conflict | `execute(command, Execution.retrying())` |
+| The same request twice | `Execution.idempotent(key)`, the key derived from the request |
 | Who and in which flow | a `Tracing` bound with `TracingScope`; `context.actor()` in the command |
-| An object per identity | `Aggregate`, loaded with `aggregate(X.class, tags)`; `eventFilter(identity)` to narrow it |
+| An object per identity | an `Aggregate`, loaded with `aggregate(X.class, tags)` |
+
+The code for each row is in [Write a command](/eventmodeling/how-to/write-a-command/).
