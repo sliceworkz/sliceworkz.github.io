@@ -1,0 +1,18 @@
+{%- comment -%}
+  Builds the ordered list of pages in the side navigation of the current page, as `navdocs`,
+  and the groups to show them in, as `navgroups` (each: id, title, icon).
+{%- endcomment -%}
+{%- assign lib = page.library -%}
+{%- assign libdocs = site.docs | where: "library", lib -%}
+{%- if lib == "site" -%}
+  {%- assign navgroups = site.data.sections -%}
+  {%- assign groupkey = "section" -%}
+{%- else -%}
+  {%- assign navgroups = site.data.kinds -%}
+  {%- assign groupkey = "kind" -%}
+{%- endif -%}
+{%- assign navdocs = "" | split: "" -%}
+{%- for g in navgroups -%}
+  {%- assign ingroup = libdocs | where: groupkey, g.id | sort: "order" -%}
+  {%- assign navdocs = navdocs | concat: ingroup -%}
+{%- endfor -%}

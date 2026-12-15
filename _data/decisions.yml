@@ -1,0 +1,31 @@
+# The design decisions on the home page, each linking to the page that explains it.
+- title: Event sourced
+  libs: [eventstore, eventmodeling]
+  link: /concepts/event-sourcing/
+  link_text: Event sourcing
+  text: Events are the record of what happened, stored once and never changed. Every read model, to-do list and decision is built from them, and can be built again.
+- title: Dynamic consistency boundaries
+  libs: [eventstore, eventmodeling]
+  link: /eventstore/concepts/dcb-and-aggregates/
+  link_text: DCB and aggregates
+  text: A decision reads the facts it depends on, by event type and tag. Its append fails only when a new fact matching those arrived in the meantime, so unrelated work never conflicts.
+- title: Vertical feature slices
+  libs: [eventmodeling]
+  link: /concepts/event-modeling-and-slices/
+  link_text: Event Modeling and slices
+  text: Each capability of an Event Model is one package, a state change, a state view, an automation or a translation, tested on its own.
+- title: Erasure by crypto-shredding
+  libs: [eventstore, eventmodeling]
+  link: /eventstore/concepts/crypto-shredding/
+  link_text: Crypto-shredding design
+  text: Personal data is sealed per person when it is appended. Erasing a person destroys their keys, and the stored events stay exactly as they were.
+- title: One behaviour on every storage
+  libs: [eventstore]
+  link: /eventstore/how-to/test-against-every-backend/
+  link_text: Test against every backend
+  text: "In memory, on JSON files or on PostgreSQL: the same compliance tests run against each, so a test in memory says what production will do."
+- title: Several instances, one at work
+  libs: [eventstore, eventmodeling]
+  link: /eventmodeling/concepts/leader-election-and-failure-handling/
+  link_text: Leader election
+  text: Automations, projectors and dispatchers run on one elected instance, through leases held in the storage. Another takes over when it stops.

@@ -1,0 +1,98 @@
+---
+layout: default
+---
+{%- include doc-nav-list.html -%}
+{%- assign lib = page.library -%}
+{%- assign libinfo = site.data.libraries[lib] -%}
+{%- assign kind = site.data.kinds | where: "id", page.kind | first -%}
+{%- if lib == "site" -%}
+  {%- assign section = site.data.sections | where: "id", page.section | first -%}
+{%- endif -%}
+{%- assign latest = site.data.releases[lib] | where: "status", "latest" | first -%}
+{%- assign words = content | strip_html | number_of_words -%}
+{%- assign minutes = words | divided_by: 220 | at_least: 1 -%}
+{%- for d in navdocs -%}{%- if d.url == page.url -%}{%- assign idx = forloop.index0 -%}{%- endif -%}{%- endfor -%}
+<div class="wrap-wide doc-grid">
+
+  <aside class="doc-nav" aria-label="Documentation">
+    <div class="lib">
+      {%- if libinfo %}
+      <span class="label">Library</span>
+      <strong><img src="{{ '/assets/img/icons/' | append: libinfo.icon | append: '.svg' | relative_url }}" alt="">{{ libinfo.name }}</strong>
+      <span class="ver">Documents {{ latest.version }}, the latest release</span>
+      {%- else %}
+      <strong>Sliceworkz</strong>
+      <span class="ver">For both libraries</span>
+      {%- endif %}
+    </div>
+    {%- for g in navgroups %}
+    {%- if lib == "site" -%}{%- assign ingroup = site.docs | where: "library", lib | where: "section", g.id | sort: "order" -%}
+    {%- else -%}{%- assign ingroup = site.docs | where: "library", lib | where: "kind", g.id | sort: "order" -%}{%- endif -%}
+    {%- if ingroup.size > 0 %}
+    <div class="group">
+      <div class="group-title"><img src="{{ '/assets/img/icons/' | append: g.icon | append: '.svg' | relative_url }}" alt="">{{ g.plural | default: g.title }}</div>
+      {%- for d in ingroup %}
+      <a href="{{ d.url | relative_url }}"{% if d.url == page.url %} aria-current="page"{% endif %}>{{ d.nav_title | default: d.title }}</a>
+      {%- endfor %}
+    </div>
+    {%- endif %}
+    {%- endfor %}
+  </aside>
+
+  <article class="doc-main" data-pagefind-body>
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      {%- if libinfo -%}
+      <a href="{{ libinfo.url | relative_url }}">{{ libinfo.name }}</a><span>/</span><span>{{ kind.plural }}</span>
+      {%- else -%}
+      <a href="{{ '/' | relative_url }}">Home</a><span>/</span><span>{{ section.title }}</span>
+      {%- endif -%}
+    </nav>
+    <div class="doc-meta">
+      {%- if kind %}
+      <span class="kind-badge" data-pagefind-filter="kind"><img src="{{ '/assets/img/icons/' | append: kind.icon | append: '.svg' | relative_url }}" alt="">{{ kind.singular }}</span>
+      {%- endif %}
+      {%- if libinfo %}<span class="visually-hidden" data-pagefind-filter="library">{{ libinfo.name }}</span>{% endif %}
+      <span class="time"><img class="icon" src="{{ '/assets/img/icons/time.svg' | relative_url }}" alt="" style="opacity:.7">{{ minutes }} min{% if page.last_modified_at %} · updated {{ page.last_modified_at | date: "%-d %b %Y" }}{% endif %}</span>
+    </div>
+    <h1 class="title">{{ page.title }}</h1>
+    {%- if page.description %}
+    <p class="description">{{ page.description }}</p>
+    {%- endif %}
+    <div class="doc-content">
+{{ content }}
+    </div>
+
+    {%- if idx != nil %}
+    {%- assign prev_i = idx | minus: 1 -%}
+    {%- assign next_i = idx | plus: 1 -%}
+    <nav class="pager" aria-label="Previous and next" data-pagefind-ignore>
+      {%- if idx > 0 %}{% assign p = navdocs[prev_i] %}
+      <a class="prev" href="{{ p.url | relative_url }}"><small>Previous</small><strong>← {{ p.nav_title | default: p.title }}</strong></a>
+      {%- else %}<span></span>{% endif %}
+      {%- if next_i < navdocs.size %}{% assign n = navdocs[next_i] %}
+      <a class="next" href="{{ n.url | relative_url }}"><small>Next</small><strong>{{ n.nav_title | default: n.title }} →</strong></a>
+      {%- endif %}
+    </nav>
+    {%- endif %}
+    <div class="doc-foot" data-pagefind-ignore>
+      <a href="https://github.com/{{ site.site_repo }}/blob/main/{{ page.path }}"><img src="{{ '/assets/img/icons/github.svg' | relative_url }}" alt="">Edit this page on GitHub ↗</a>
+    </div>
+  </article>
+
+  <aside class="doc-aside" aria-label="On this page" data-pagefind-ignore>
+    <nav class="toc" id="toc" hidden><strong>On this page</strong></nav>
+    {%- if page.related %}
+    <div class="related">
+      <strong>Related</strong>
+      {%- for r in page.related %}
+      {%- assign rd = site.docs | where: "url", r | first %}
+      {%- if rd %}
+      {%- assign rk = site.data.kinds | where: "id", rd.kind | first %}
+      {%- unless rk %}{% assign rk = site.data.sections | where: "id", rd.section | first %}{% endunless %}
+      <a href="{{ rd.url | relative_url }}"><img src="{{ '/assets/img/icons/' | append: rk.icon | append: '.svg' | relative_url }}" alt="">{{ rd.nav_title | default: rd.title }}</a>
+      {%- endif %}
+      {%- endfor %}
+    </div>
+    {%- endif %}
+  </aside>
+</div>

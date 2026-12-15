@@ -1,0 +1,70 @@
+---
+layout: default
+title: Releases and support
+description: Which releases of Eventstore and Eventmodeling are supported, and what each one brought.
+permalink: /releases/
+section: releases
+---
+{%- assign esl = site.data.releases.eventstore -%}
+{%- assign eml = site.data.releases.eventmodeling -%}
+<section class="wrap section" style="display:flex; flex-direction:column; gap:28px">
+  <div class="section-head">
+    <div class="eyebrow"><img class="icon" src="{{ '/assets/img/icons/releases.svg' | relative_url }}" alt="">Releases &amp; support</div>
+    <h1 class="section-title" style="font-size:40px">Which version should you be on?</h1>
+    <p>Each Eventmodeling release is built on one Eventstore release. The documentation on this site describes the latest release. This page lists the older releases we still support and what each one brought.</p>
+  </div>
+
+  <table class="data">
+    <thead><tr><th>Status</th><th>Eventmodeling</th><th>Eventstore</th><th>Java</th><th>Released</th></tr></thead>
+    <tbody>
+      {%- for r in eml %}
+      {%- if r.status == "end-of-life" %}{% assign es_eol = esl | where: "status", "end-of-life" | first %}
+      <tr><td>{% include status.html status=r.status %}</td><td class="mono">{{ r.version }}</td><td class="mono">{{ es_eol.version }}</td><td>21+</td><td>—</td></tr>
+      {%- else %}
+      <tr><td>{% include status.html status=r.status %}</td><td class="mono">{{ r.version }}</td><td class="mono">{{ r.eventstore }}</td><td>21+</td><td>{{ r.date | date: "%-d %b %Y" }}</td></tr>
+      {%- endif %}
+      {%- endfor %}
+    </tbody>
+  </table>
+  <p class="muted" style="margin:0; font-size:14px; display:flex; flex-wrap:wrap; gap:8px 22px">
+    <span>{% include status.html status="latest" %} new features, and the release this site documents.</span>
+    <span>{% include status.html status="supported" %} bug and security fixes.</span>
+    <span>{% include status.html status="end-of-life" %} no more fixes.</span>
+  </p>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <span class="card-title"><img src="{{ '/assets/img/icons/policy.svg' | relative_url }}" alt="">Support policy</span>
+      <span style="font-size:15px">We support the latest release and the release before it. Older releases have reached end of life.</span>
+    </div>
+    <a class="card" href="{{ '/releases/security/' | relative_url }}">
+      <span class="card-title"><img src="{{ '/assets/img/icons/security.svg' | relative_url }}" alt="">Security</span>
+      <span style="font-size:15px">Every supported release is scanned for known vulnerabilities daily. We release patches for them on a regular basis.</span>
+    </a>
+    <div class="card">
+      <span class="card-title"><img src="{{ '/assets/img/icons/version.svg' | relative_url }}" alt="">Keep the two in step</span>
+      <span style="font-size:15px">Import the Eventmodeling BOM of your release and it brings the matching Eventstore. Patch releases keep your code compiling.</span>
+    </div>
+  </div>
+</section>
+
+<section class="section grey" style="border-bottom:0">
+  <div class="wrap" style="display:flex; flex-direction:column; gap:28px">
+    <h2 class="section-title">Release notes</h2>
+    <div class="grid grid-2">
+      {%- assign libs_event = "eventstore,eventmodeling" | split: "," -%}
+{%- for key in libs_event %}{% assign info = site.data.libraries[key] %}
+      <div style="display:flex; flex-direction:column; gap:14px">
+        <h3 style="margin:0; display:flex; align-items:center; gap:10px"><img src="{{ '/assets/img/icons/' | append: info.icon | append: '.svg' | relative_url }}" alt="" width="22" height="22">{{ info.name }}</h3>
+        {%- for r in site.data.releases[key] %}{% unless r.status == "end-of-life" %}
+        <div class="card" id="{{ key }}-{{ r.version }}">
+          <span style="display:flex; align-items:center; gap:10px; flex-wrap:wrap"><strong class="mono" style="font-size:18px; color:var(--ink)">{{ r.version }}</strong>{% include status.html status=r.status %}<span class="muted" style="font-size:14px">{{ r.date | date: "%-d %b %Y" }}</span></span>
+          <span style="font-size:15px">{% if r.eventstore %}Built on Eventstore {{ r.eventstore }}. {% endif %}{{ r.summary }}</span>
+          <a style="font-size:14px; font-weight:600" href="https://github.com/{{ site.github_org }}/{{ key }}/releases/tag/v{{ r.version }}">Release notes on GitHub ↗</a>
+        </div>
+        {%- endunless %}{% endfor %}
+      </div>
+      {%- endfor %}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,35 @@
+# The one place a release is entered. The home page, both library pages and the releases page read it.
+# Policy: the latest release and the release before it are supported; older ones have reached end of life.
+
+eventstore:
+  - version: 0.16.0
+    date: 2026-12-13
+    status: latest
+    summary: >-
+      Several leases are requested in one call, encrypted personal data can be placed apart from the event
+      (detached placement), and a projector holds its run under a lock that leaves a waiting virtual thread unmounted.
+  - version: 0.15.0
+    date: 2026-11-26
+    status: supported
+    summary: >-
+      The PostgreSQL backend holds its append lock only for the server's own work, and a projector records a
+      starting point its bookmark does not hold as read.
+  - version: 0.14 and older
+    status: end-of-life
+
+eventmodeling:
+  - version: 0.13.0
+    date: 2026-12-13
+    status: latest
+    eventstore: 0.16.0
+    summary: >-
+      An automation can be partitioned over several processors, a bounded context announces its personal data
+      settings when it starts, and a lease is renewed in the round that wins it on a late answer.
+  - version: 0.12.0
+    date: 2026-12-04
+    status: supported
+    eventstore: 0.15.0
+    summary: >-
+      A bounded context renews all its leases in one round, so every lease it holds is renewed in time.
+  - version: 0.11 and older
+    status: end-of-life
