@@ -88,7 +88,8 @@ layout: default
       {%- assign rd = site.docs | where: "url", r | first %}
       {%- if rd %}
       {%- assign rk = site.data.kinds | where: "id", rd.kind | first %}
-      <a href="{{ rd.url | relative_url }}"><img src="{{ '/assets/img/icons/' | append: rk.icon | append: '.svg' | relative_url }}" alt="{{ rk.singular }}">{{ rd.nav_title | default: rd.title }}</a>
+      {%- unless rk %}{% assign rk = site.data.sections | where: "id", rd.section | first %}{% endunless %}
+      <a href="{{ rd.url | relative_url }}"><img src="{{ '/assets/img/icons/' | append: rk.icon | append: '.svg' | relative_url }}" alt="">{{ rd.nav_title | default: rd.title }}</a>
       {%- endif %}
       {%- endfor %}
     </div>
