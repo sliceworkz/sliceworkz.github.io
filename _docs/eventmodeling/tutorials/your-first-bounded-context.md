@@ -694,4 +694,4 @@ The guides take each part further:
 11. [Testing Feature Slices](/eventmodeling/how-to/test-slices/)
 12. [Running in Production](/eventmodeling/how-to/run-in-production/), [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) and [Personal Data and Erasure](/eventmodeling/how-to/erase-a-persons-data/)
 
-The [examples module](https://github.com/sliceworkz/eventmodeling/tree/develop/sliceworkz-eventmodeling-examples) in the repository holds a larger banking context — closing the books, business rules, a policy — and a payments context with an automation whose external calls can fail.
+The [examples module](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples) in the repository holds a larger banking context — closing the books, business rules, a policy — and a payments context with an automation whose external calls can fail.

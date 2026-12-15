@@ -237,7 +237,7 @@ void aWithdrawalWithoutDescriptionGoesAheadAndRecordsTheGuideline ( ) {
 }
 ```
 
-A quota the command counts — "three overdrafts per teller per day" — is tested by seeding the history it counts, `as(...)` the actor and tagged as the kernel tags an override. [`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java) in the examples covers every enforcement level that way.
+A quota the command counts — "three overdrafts per teller per day" — is tested by seeding the history it counts, `as(...)` the actor and tagged as the kernel tags an override. [`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java) in the examples covers every enforcement level that way.
 
 ## Aggregates: `AggregateTest`
 
@@ -444,7 +444,7 @@ After a batch that stopped the automation, the next `whenBatchRuns()` refuses to
 > **Never register the automation or its to-do list on the builder.** The base owns both instances and drives them itself; a registered automation would also run on a real processor thread, racing the synchronous rounds, and every assertion turns non-deterministic.
 {: .prompt-warning }
 
-**Seed retry delays, never wait them out.** "Declined twice, then abandoned" is tested by seeding the failure events a past run would have recorded, with a due time already reached, and running one batch on top. [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) covers every branch of the payments automation that way, and [`PaymentsToExecuteTodoListTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoListTest.java) the to-do list on its own.
+**Seed retry delays, never wait them out.** "Declined twice, then abandoned" is tested by seeding the failure events a past run would have recorded, with a due time already reached, and running one batch on top. [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) covers every branch of the payments automation that way, and [`PaymentsToExecuteTodoListTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoListTest.java) the to-do list on its own.
 
 ## Policies: `PolicyTest`
 
@@ -503,7 +503,7 @@ void aRejectionIsSkipped ( ) {
 }
 ```
 
-Never register the policy on the builder either. [`BlockCardsOfAccountPolicyTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicyTest.java) is the worked example.
+Never register the policy on the builder either. [`BlockCardsOfAccountPolicyTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicyTest.java) is the worked example.
 
 ## Translators: `TranslatorTest`
 
@@ -726,11 +726,11 @@ The examples module carries a test per pattern, written against these bases:
 
 | test | shows |
 |---|---|
-| [`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java) | every enforcement level, `as(...)`, previews and a quota |
-| [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) | every `onFailure` branch, deferred retries seeded rather than waited out |
-| [`ReportExcessBalanceAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/excessbalance/ReportExcessBalanceAutomationTest.java) | a redelivered item swallowed by its key |
-| [`CachedBalanceReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/currentbalance/CachedBalanceReadModelTest.java) | a caching read model: loads, hits, the projector delivering and eviction |
-| [`InboundTrafficReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/inboundtraffic/InboundTrafficReadModelTest.java) | a read model over the inbound stream |
-| [`BlockCardsOfAccountPolicyTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicyTest.java) | a policy, its redelivery, and a later trigger blocking nothing twice |
+| [`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java) | every enforcement level, `as(...)`, previews and a quota |
+| [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) | every `onFailure` branch, deferred retries seeded rather than waited out |
+| [`ReportExcessBalanceAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/excessbalance/ReportExcessBalanceAutomationTest.java) | a redelivered item swallowed by its key |
+| [`CachedBalanceReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/currentbalance/CachedBalanceReadModelTest.java) | a caching read model: loads, hits, the projector delivering and eviction |
+| [`InboundTrafficReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/inboundtraffic/InboundTrafficReadModelTest.java) | a read model over the inbound stream |
+| [`BlockCardsOfAccountPolicyTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicyTest.java) | a policy, its redelivery, and a later trigger blocking nothing twice |
 
-The module's own [README](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-testing/README.md) has the reference for each base.
+The module's own [README](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-testing/README.md) has the reference for each base.

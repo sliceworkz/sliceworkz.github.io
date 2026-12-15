@@ -129,8 +129,8 @@ per category, and shredded rows are never pruned, so an accidental full listing 
 **"Erased" means erased, and nothing else does.** This is the rule the rest depends on. A key store that is down, or
 a key id the store has never held, throws a `ShreddingException`; it is never reported as `Shredded`. The reason is
 projections. They are bookmarked and at-least-once: a value wrongly reported as erased during a key store outage would
-be written into a read model as erased, and the projector would never come back to it. An exception stops the
-projector, and it retries. A key id the store never held almost always means misconfiguration (the wrong directory,
+be written into a read model as erased, and the projector would never come back to it. An exception fails the
+projector's run instead, with nothing bookmarked, so the same events are read again once the key store answers. A key id the store never held almost always means misconfiguration (the wrong directory,
 the wrong table prefix, events imported without their keys), and reporting that as erased would erase a whole store
 by mistake.
 

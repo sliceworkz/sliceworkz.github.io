@@ -191,7 +191,7 @@ Tag an event with every entity it is about. `AccountOpened` is about the account
 
 That an event can belong to several such boundaries at once is the point of DCB, and the reason the type is called `Entity` and not `Aggregate`: an aggregate boundary is a single owner of its events, which is exactly what tags are not. See [Commands and Decision Models](/eventmodeling/concepts/commands-and-the-consistency-boundary/) for how a decision model's filter becomes a command's consistency boundary.
 
-A *month*, a *period* or another time-based concept can be an entity too, when events are about it and decisions are made per instance of it. The repository's [`BankingDomainWithClosingTheBooks`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingDomainWithClosingTheBooks.java) declares a `MONTH` entity with a `MonthId`, and a helper that turns a `YearMonth` into one so every tag spells it the same way.
+A *month*, a *period* or another time-based concept can be an entity too, when events are about it and decisions are made per instance of it. The repository's [`BankingDomainWithClosingTheBooks`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingDomainWithClosingTheBooks.java) declares a `MONTH` entity with a `MonthId`, and a helper that turns a `YearMonth` into one so every tag spells it the same way.
 
 ## Events That State Their Own Tags
 

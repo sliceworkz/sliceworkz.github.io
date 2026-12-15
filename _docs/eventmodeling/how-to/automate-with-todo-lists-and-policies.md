@@ -44,7 +44,7 @@ public interface BankingDomain {
 }
 ```
 
-> The automation half of this guide mirrors the payments example in the repository: [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java) and [`PaymentsToExecuteTodoList`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoList.java), and the policy half [`BlockCardsOfAccountPolicy`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicy.java). Read them next to this page.
+> The automation half of this guide mirrors the payments example in the repository: [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java) and [`PaymentsToExecuteTodoList`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoList.java), and the policy half [`BlockCardsOfAccountPolicy`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicy.java). Read them next to this page.
 {: .prompt-info }
 
 ## Automations
@@ -548,7 +548,7 @@ void aFrozenAccountsCardsAreBlockedOnce ( ) {
 }
 ```
 
-See [Testing Feature Slices](/eventmodeling/how-to/test-slices/) for both bases, and [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) for every `onFailure` branch covered, deferred retries included — tested by seeding an attempt whose due time has already passed rather than waiting one out.
+See [Testing Feature Slices](/eventmodeling/how-to/test-slices/) for both bases, and [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) for every `onFailure` branch covered, deferred retries included — tested by seeding an attempt whose due time has already passed rather than waiting one out.
 
 ## Summary
 

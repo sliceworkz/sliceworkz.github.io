@@ -8,7 +8,7 @@ order: 1
 
 An application on the Sliceworkz EventModeling framework is a set of **bounded contexts**, and each bounded context is a set of **feature slices**: one vertical slice per command, read model, automation or translation of your event model. This guide covers how you declare a context, how slices are discovered and what they register, how one context is split over several processes, what `build()` refuses and why, and how a context is shut down.
 
-The examples use the banking domain from the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/). The reference code in the repository is the [banking example](https://github.com/sliceworkz/eventmodeling/tree/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking).
+The examples use the banking domain from the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/). The reference code in the repository is the [banking example](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking).
 
 ## The Bounded Context Interface
 

@@ -240,7 +240,7 @@ inverts: **what has arrived can only be accepted; what you do about it is where 
 - **An automation classifies the failure of its effect in `onFailure`.** The external call it makes can
   fail in ways only the automation can judge, and `AutomationFailureAction` is that judgement: retry the
   item, let independent work overtake it, or stop for a human. The payments example's
-  [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java)
+  [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java)
   maps each failure to an action *and* an event. See [Automations and Policies](/eventmodeling/how-to/automate-with-todo-lists-and-policies/).
 - **A policy validates nothing, and says up front what its command's "no" means.** It maps a domain event
   onto a command, and the command validates as it would for a user. Whether a rejection is an answer

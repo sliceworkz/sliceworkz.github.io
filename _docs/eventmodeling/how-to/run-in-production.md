@@ -503,4 +503,4 @@ Two consequences for sizing: count processors freely, and look for the load in w
 - [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) — what every instance reports, and how to read it
 - [Leader Election with Leases](/eventstore/how-to/elect-a-leader/) — the lease primitive underneath
 - [Configuring PostgreSQL Storage](/eventstore/how-to/configure-postgresql-storage/) and [Lifecycle](/eventstore/how-to/start-and-close-a-store/) — the storage itself
-- The banking and payments examples: [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/develop/sliceworkz-eventmodeling-examples)
+- The banking and payments examples: [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples)

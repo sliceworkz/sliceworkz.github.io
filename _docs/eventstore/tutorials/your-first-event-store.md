@@ -112,7 +112,7 @@ For testing your application against the event store, add the testing module in 
 
 Using the eventstore in basic scenarios is quite straightforward.  We'll go over the different aspects underneath.
 
-A good starting point for further discovery is to look at some small <a href="https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-examples/src/main/java/org/sliceworkz/eventstore/examples">example applications</a> that come with the library
+A good starting point for further discovery is to look at some small <a href="https://github.com/sliceworkz/eventstore/tree/v0.16.0/sliceworkz-eventstore-examples/src/main/java/org/sliceworkz/eventstore/examples">example applications</a> that come with the library
 
 ### 1. Define Your Domain Events
 
@@ -164,9 +164,9 @@ EventStore eventstore = PostgresEventStorage.newBuilder()
     .buildStore();
 ```
 
-> **Note:** PostgreSQL needs connection settings — a `db.properties` file, or a `DataSource` you pass in (see [PostgreSQL Configuration](#postgresql-configuration) below). Have a look at the example <a href="https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-infra-postgres/src/main/quickstart">quickstart configuration</a> for a template.
+> **Note:** PostgreSQL needs connection settings — a `db.properties` file, or a `DataSource` you pass in (see [PostgreSQL Configuration](#postgresql-configuration) below). Have a look at the example <a href="https://github.com/sliceworkz/eventstore/tree/v0.16.0/sliceworkz-eventstore-infra-postgres/src/main/quickstart">quickstart configuration</a> for a template.
 
-> The default `DatabaseInitMode` is `ENSURE`, which creates missing tables, indexes, functions and triggers idempotently and leaves your data alone. `.recreateDatabase()`{:.filepath} (`DatabaseInitMode.RECREATE`) drops and recreates everything, **deleting every event** — handy for a test run, never for anything else. For production, the recommended way of working is to connect the DB with a user that only has DML rights, use `.validateDatabase()`{:.filepath} to verify the schema, and create the database schema upfront with the DDL found in the <a href="https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-infra-postgres/src/main/quickstart">quickstart configuration</a>
+> The default `DatabaseInitMode` is `ENSURE`, which creates missing tables, indexes, functions and triggers idempotently and leaves your data alone. `.recreateDatabase()`{:.filepath} (`DatabaseInitMode.RECREATE`) drops and recreates everything, **deleting every event** — handy for a test run, never for anything else. For production, the recommended way of working is to connect the DB with a user that only has DML rights, use `.validateDatabase()`{:.filepath} to verify the schema, and create the database schema upfront with the DDL found in the <a href="https://github.com/sliceworkz/eventstore/tree/v0.16.0/sliceworkz-eventstore-infra-postgres/src/main/quickstart">quickstart configuration</a>
 {: .prompt-warning }
 
 ### 3. Get an EventStream
@@ -521,7 +521,7 @@ See [Testing Your Application](/eventstore/how-to/test-against-every-backend/) f
 
 ## License
 
-EventStore is licensed under <a href="https://github.com/sliceworkz/eventstore/blob/develop/LICENSE">LGPL v3.0</a>.
+EventStore is licensed under <a href="https://github.com/sliceworkz/eventstore/blob/v0.16.0/LICENSE">LGPL v3.0</a>.
 
 ## Support
 

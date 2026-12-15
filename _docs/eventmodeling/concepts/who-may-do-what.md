@@ -331,6 +331,6 @@ When you extend a context interface, decide whose a method is, and put it on the
 - Lifecycle is the owner's; operators stop and restart named processors on the instance they call, and decide nothing; erasure is its own audience.
 - No audience opens the event log; `UnboundedReadModelCapability` is named explicitly by a dashboard interface that needs it.
 
-The repository's [`WHO-MAY-DO-WHAT.md`](https://github.com/sliceworkz/eventmodeling/blob/develop/WHO-MAY-DO-WHAT.md) is the reference this guide follows, and the banking example's [`BankingApi`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingApi.java) the shape to copy.
+The repository's [`WHO-MAY-DO-WHAT.md`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/WHO-MAY-DO-WHAT.md) is the reference this guide follows, and the banking example's [`BankingApi`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingApi.java) the shape to copy.
 
 Next: [Testing Feature Slices](/eventmodeling/how-to/test-slices/).

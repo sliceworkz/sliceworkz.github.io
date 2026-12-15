@@ -6,7 +6,7 @@ kind: concept
 order: 2
 ---
 
-This guide summarises what the eventstore's benchmark suite measured about the decisions an application author makes early and lives with: how to lay out streams, how to read, and how to write a consistency check that stays cheap. The suite lives in the [`sliceworkz-eventstore-benchmark`](https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-benchmark) module; it runs nothing during a build, publishes every number with a manifest describing where it was measured, and refuses to compare numbers from different environments.
+This guide summarises what the eventstore's benchmark suite measured about the decisions an application author makes early and lives with: how to lay out streams, how to read, and how to write a consistency check that stays cheap. The suite lives in the [`sliceworkz-eventstore-benchmark`](https://github.com/sliceworkz/eventstore/tree/v0.16.0/sliceworkz-eventstore-benchmark) module; it runs nothing during a build, publishes every number with a manifest describing where it was measured, and refuses to compare numbers from different environments.
 
 > **Read the figures for direction and rough magnitude.** Unless marked otherwise, they come from PostgreSQL 18 in Testcontainers on a developer machine: good for "clearly faster" and "about ten times", not for a third digit. The ten-million-event figures come from a deliberately configured external server and are published in the repository under `sliceworkz-eventstore-benchmark/results/`.
 {: .prompt-info }

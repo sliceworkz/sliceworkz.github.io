@@ -262,7 +262,7 @@ For monitoring this in production, an [observer](/eventstore/how-to/monitor-with
 
 ## Configuring an EventStore-managed DataSource (db.properties)
 
-Without a `DataSource`, the builder describes its pools from a `db.properties` file (template: [`src/main/quickstart/db.properties`](https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-infra-postgres/src/main/quickstart)). It takes the first of these that is present:
+Without a `DataSource`, the builder describes its pools from a `db.properties` file (template: [`src/main/quickstart/db.properties`](https://github.com/sliceworkz/eventstore/tree/v0.16.0/sliceworkz-eventstore-infra-postgres/src/main/quickstart)). It takes the first of these that is present:
 
 1. a `DataSource` passed to `.dataSource(...)` (and `.monitoringDataSource(...)`)
 2. `Properties` or a file passed to `.configuration(...)`
