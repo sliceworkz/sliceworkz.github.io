@@ -2,7 +2,7 @@
 layout: post
 toc: true
 title: Testing Feature Slices
-description: The published test bases of sliceworkz-eventmodeling-testing — given/when/then for commands, aggregates, read models, automations, policies, translators, publishers, dispatchers and SQL read models — and how to run every one of them against every event storage you deploy on.
+description: The published test bases of sliceworkz-eventmodeling-testing — given/when/then for commands, aggregates, read models, caching read models, automations, policies, translators, publishers, dispatchers and SQL read models — and how to run every one of them against every event storage you deploy on.
 date: 2026-10-11 12:00:00
 categories: [Eventmodeling Documentation,Eventmodeling Guides]
 tags: [eventmodeling, testing, junit, given when then, archunit, postgresql]
@@ -34,6 +34,7 @@ That brings JUnit Jupiter (engine included), the in-memory event storage, the ev
 | `AggregateTest` | an aggregate | [Aggregates](#aggregates-aggregatetest) |
 | `LiveModelTest` | a live read model | [Live Read Models](#live-read-models-livemodeltest) |
 | `InboundLiveModelTest`, `OutboundLiveModelTest` | a live read model over the inbound or outbound stream | [Read Models over the Edge Streams](#read-models-over-the-edge-streams) |
+| `CachingReadModelTest` | a caching read model: its reads, loads and projector | [Caching Read Models](#caching-read-models-cachingreadmodeltest) |
 | `AutomationTest` | an automation with its to-do list | [Automations](#automations-automationtest) |
 | `PolicyTest` | a policy and the command it issues | [Policies](#policies-policytest) |
 | `TranslatorTest` | translators | [Translators](#translators-translatortest) |
@@ -336,6 +337,42 @@ class InboundTrafficReadModelTest extends InboundLiveModelTest<BankingDomainEven
 }
 ```
 
+## Caching Read Models: `CachingReadModelTest`
+
+`CachingReadModelTest` tests a [`CachingReadModel`](/posts/eventmodeling-read-models/#step-1b-live-and-kept-in-memory-for-the-keys-being-read): given events, read a key, and say when the projector delivers. The read model is not registered — a registered one projects on a thread of its own, which would race the test. It is attached to the context's domain stream and projected by a `Projector` that runs only when the test says `projected()`. So whether a read was answered from memory or loaded, and what a held key shows before and after the projector got to an event, are assertions rather than timings:
+
+```java
+class CachedBalanceReadModelTest
+        extends CachingReadModelTest<BankingDomainEvent, BankingInboundEvent, BankingOutboundEvent, AccountId, BigDecimal> {
+
+    @Override
+    public CachingReadModel<BankingDomainEvent, AccountId, BigDecimal> readModel ( ) {
+        return new CachedBalanceReadModel(CachePolicy.maxEntries(2));
+    }
+
+    @Test
+    void aHeldAccountIsKeptCurrentByTheProjector ( ) {
+        given()
+            .events(opened(CHECKING), deposited(CHECKING, "1000"))
+            .whenRead(CHECKING).loaded().is(new BigDecimal("1000"))
+        .and()
+            .event(deposited(CHECKING, "2500"))
+            .whenRead(CHECKING).fromMemory().is(new BigDecimal("1000"))   // not delivered yet
+        .and()
+            .projected()
+            .whenRead(CHECKING).fromMemory().is(new BigDecimal("3500"));  // delivered, nothing loaded again
+    }
+}
+```
+
+| | does |
+|---|---|
+| `events(e...)`, `event(e)`, `event(e, tags)` | appends to the domain stream, without delivering anything to the read model |
+| `projected()` | runs the projector over what was appended since it last ran |
+| `whenRead(key)` | reads the key, then asserts: `fromMemory()` or `loaded()`, `is(expected)` or `satisfies(consumer)`; `and()` goes back to the scenario |
+
+A small `maxEntries` in the test makes eviction a one-line scenario. `readModelUnderTest().statistics()` gives the hits, loads and evictions so far.
+
 ## Automations: `AutomationTest`
 
 `AutomationTest` tests an automation together with its to-do list. The batch loop it runs is the production one, over a real `AutomationContext`, so idempotency keys and `onFailure` behave as deployed. The test constructs the automation itself, which is where a port gets its fake:
@@ -401,6 +438,8 @@ void anUnexpectedFailureStopsTheAutomation ( ) {
             .automationStopped();
 }
 ```
+
+**A [partitioned](/posts/eventmodeling-automations-and-policies/#parallelism-partitions) automation runs a batch of every partition per round**, in index order, each taking its own items as its processor does when deployed; a `RETRY_ITEM` abandons only that partition's batch. `whenBatchRunsInPartition(index)` runs one partition alone, which is how a test shows that a failing item holds up its own partition and nothing else.
 
 After a batch that stopped the automation, the next `whenBatchRuns()` refuses to run until `restartAutomation()` — as in production, where a stopped automation waits for an operator.
 
@@ -692,6 +731,7 @@ The examples module carries a test per pattern, written against these bases:
 | [`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java) | every enforcement level, `as(...)`, previews and a quota |
 | [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) | every `onFailure` branch, deferred retries seeded rather than waited out |
 | [`ReportExcessBalanceAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/excessbalance/ReportExcessBalanceAutomationTest.java) | a redelivered item swallowed by its key |
+| [`CachedBalanceReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/currentbalance/CachedBalanceReadModelTest.java) | a caching read model: loads, hits, the projector delivering and eviction |
 | [`InboundTrafficReadModelTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/inboundtraffic/InboundTrafficReadModelTest.java) | a read model over the inbound stream |
 | [`BlockCardsOfAccountPolicyTest`](https://github.com/sliceworkz/eventmodeling/blob/develop/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicyTest.java) | a policy, its redelivery, and a later trigger blocking nothing twice |
 

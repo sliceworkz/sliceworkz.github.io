@@ -2,10 +2,10 @@
 layout: post
 toc: true
 title: Choosing a Read Model
-description: The ladder of read models in Sliceworkz EventModeling, from a live model projected per read to background projections, seeded reads and snapshots, and when to climb each step.
+description: The ladder of read models in Sliceworkz EventModeling, from a live model projected per read, kept per key in a cache, to background projections, seeded reads and snapshots, and when to climb each step.
 date: 2026-10-11 06:00:00
 categories: [Eventmodeling Documentation,Eventmodeling Guides]
-tags: [eventmodeling, read models, projections, live model, eventual consistency, snapshots]
+tags: [eventmodeling, read models, projections, live model, caching, eventual consistency, snapshots]
 ---
 
 Every read model answers a question out of events. Read models differ in three things: *when* they are
@@ -134,6 +134,81 @@ cannot state the bound in one sentence ("one account's opening event"), it is no
 before you consider anything heavier.
 
 *Costs:* one query pass per read, proportional to the number of matching events.
+
+## Step 1b: Live, and Kept in Memory for the Keys Being Read
+
+A live read of one entity throws its result away. When the same entities are read again and again, and
+there are far too many of them to hold all at once — the customers someone is working with this
+morning, out of ten million — keep the result instead. A `CachingReadModel` holds only the keys being
+read:
+
+```java
+public class CachedBalanceReadModel extends CachingReadModel<BankingDomainEvent, AccountId, BigDecimal> {
+
+    public CachedBalanceReadModel ( ) {
+        super(CacheKeys.byEntity(ACCOUNT),
+              CachePolicy.maxEntries(1_000).expireAfterAccess(Duration.ofMinutes(30)));
+    }
+
+    @Override
+    public EventFilter eventFilter ( ) {      // every one of these is tagged with its account
+        return EventFilter.forTypes(AccountOpened.class, MoneyDeposited.class, MoneyWithdrawn.class, MonthOpened.class);
+    }
+
+    @Override
+    protected BigDecimal initialState ( AccountId account ) {
+        return BigDecimal.ZERO;
+    }
+
+    @Override
+    protected BigDecimal apply ( BigDecimal balance, Event<BankingDomainEvent> event ) {
+        return BalanceFold.apply(balance, event.data());
+    }
+}
+
+builder.readmodel(new CachedBalanceReadModel()).eventuallyConsistent();
+
+BigDecimal balance = banking.read(CachedBalanceReadModel.class).get(accountId);
+```
+
+- **A miss is a live read of the key, kept.** The first read of a key replays that key's events — the
+  read model's filter narrowed to the key's tag, a lookup in the tag index on PostgreSQL — and keeps the
+  state. Reads that miss the same key at once share one load.
+- **A projector keeps what is held current.** It folds every later event into the entries of the keys
+  it is about (`CacheKeys.byEntity` reads them off the entity's tags, several for an event about several
+  accounts), and starts at the stream head, so a start replays nothing and warms nothing.
+- **The policy decides what is held.** `maxEntries` bounds it, and the key read least recently goes when a
+  load needs the room; `expireAfterAccess` lets an idle key go.
+- **It is registered as an instance, eventually consistent, and read by its class.** A live
+  registration is refused at `build()`. `STATE` is immutable, as for `PublishingReadModel`, or a state that
+  guards its own reads and writes, which `apply` changes in place where a copy per event costs too much.
+- **How current an answer is, you choose per read.** `get(key)` answers a hit as fresh as the projector
+  has got, at most a notification behind, and a miss as current as a live read. `result(key)` adds the
+  last event folded in, so `result.includes(write)` tells a caller whether its own write is in it, and
+  `getIncluding(key, write)` loads the key again when it is not. A request that may follow its own write
+  without its reference — an agent writing and then reading — reads `getCurrent(key)`: it costs a head
+  lookup, and reads what the projector has not delivered yet of that key into the entry, as current as a
+  live read.
+- **It degrades into a live model, never into a stale one.** While its projector is stopped or failing,
+  nothing is held and every read loads. A fold that throws in the projector lets that key go; its next read
+  loads it again, and fails there if the fold still does.
+- **Whether it pays off is measured, not assumed.** `statistics()` answers a `CacheStatistics`: hits and
+  misses, shared loads, the events loads read and what they took, evictions, expirations. Every miss costs
+  what a live read costs, so a cache whose reads are spread evenly over far more keys than it holds is a
+  live model with a projector beside it, and the wrong choice.
+
+A miss is a live read of the key, so a key whose own history is long wants step 2 first: bound the
+replay, and the miss is cheap again. Write the fold once, as here, when the same answer is also given by
+another read model: two read models that fold differently answer differently.
+
+Every read is observed (`Observation.CachedRead`: a hit, a load or a shared load), and the reads are summed
+per window onto the monitoring stream as `CachedReadModelSummarized` — once a minute by default,
+`CachePolicy.reportEvery(...)`. A read model read rarely enough that each read deserves a line of its own
+adds `CachePolicy.reportEachRead()`: a `CachedReadModelRead` per read, in the reader's flow. See
+[Observability](/posts/eventmodeling-observability/).
+
+*Costs:* a miss costs a live read of the key — an index lookup on PostgreSQL, a scan of the whole log in
+memory. The projector reads every relevant event appended, on every instance, as step 3's does.
 
 ## Step 2: Before Escalating, Bound the Replay
 
@@ -619,6 +694,7 @@ helpers and `loadBaseAt` rather than writing the comparison yourself.
 |---|---|---|---|---|---|
 | Live model | `readmodel(X.class).live()` | per read | nothing, built per read | the stream | current |
 | Live, bounded | same | per read | nothing | a tag scope or the newest savepoint | current |
+| Cached (`CachingReadModel`) | `readmodel(instance).eventuallyConsistent()` | on a miss, then background | heap, the keys read lately | the key's events, then the stream head | a hit ≤ a notification behind, a miss current |
 | EC in memory (`PublishingReadModel`) | `readmodel(instance).eventuallyConsistent()` | background | heap, per instance | the stream, at every start | ≤ a poll interval behind |
 | EC durable (`SqlReadModelProjector`) | `readmodel(instance).eventuallyConsistent()` | background | a database | its own bookmark | ≤ a poll interval behind |
 | Seeded (`SeededReadModel`) | `readmodel(X.class).live()` | per read, delta only | its base's | the base's position | current |
@@ -630,6 +706,7 @@ When to take the next step:
 |---|---|
 | a command needs state to decide on | a decision model, always |
 | a live read is measurably slow | bound the replay **first** |
+| reads of one entity at a time repeat, and the entities are too many to hold | cached, for the keys being read |
 | the read spans many entities, or no bound exists | eventually consistent, in memory |
 | the start-up rebuild is too slow, state outgrows the heap, or it should project once per deployment | durable SQL |
 | the eventually consistent answer is not current enough *for one read* | a seeded read for that read |
@@ -654,6 +731,8 @@ of hoping.
   parameters you give it, and asserts on the result. It covers steps 1, 2, 5 and 6. `InboundLiveModelTest` and
   `OutboundLiveModelTest` do the same for a read model over the inbound or outbound stream, seeding that
   stream.
+- **`CachingReadModelTest`** seeds events, reads keys, and runs the projector only when the test says so,
+  so whether a read was answered from memory or loaded is an assertion rather than a timing.
 - **`SqlReadModelTest`** drives a SQL projector through its batch lifecycle against H2 and PostgreSQL. See
   [Durable SQL Read Models](/posts/eventmodeling-sql-read-models/).
 - Annotate a scenario `@ForEachBackend` to run it against every registered event storage. A plain `@Test`

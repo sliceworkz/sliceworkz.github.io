@@ -133,6 +133,21 @@ EventStorage storage = PostgresEventStorage.newBuilder()
 
 So configure it in one of two places: on the storage, where every context and tool on that storage shares it, or on the context. A codec given on the context **wins** over the storage's — that is the restricted reader above.
 
+### Where the ciphertext is kept
+
+Where a sealed value's ciphertext is written is a setting of the **storage**, not of the context: in the event's payload (`ShreddableValuePlacement.EMBEDDED`, the default), or beside the event (`DETACHED`), where an erasure deletes it after destroying the key, so the ciphertext is gone from the live storage and not only unreadable:
+
+```java
+EventStorage storage = PostgresEventStorage.newBuilder()
+        .dataSource(dataSource)
+        .prefix("banking_")
+        .shredding()
+        .shreddableValuePlacement(ShreddableValuePlacement.DETACHED)   // <prefix>detached_values
+        .build();
+```
+
+Nothing above the storage changes: commands, read models, automations and translators see the same `Shreddable` values either way, and a storage reads both forms whatever it is set to, so switching needs no migration. The context announces how it writes them on `BoundedContextStarting.shreddableValues` — whether its store seals values at all, and the placement — so a dashboard learns the setting from the deployment itself (see [Observability](/posts/eventmodeling-observability/#the-events)). The eventstore guide's [Where the Ciphertext Is Kept](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached) has the details, what each costs, and the PostgreSQL table.
+
 ### Without either, the context does not build
 
 A domain event declaring a `Shreddable` cannot be registered on a context with no codec. `build()` fails rather than store personal data in the clear with no key to destroy:
@@ -238,7 +253,7 @@ privacy.erase("customer", alice.value(), ErasureReason.of("again")).isNoop();
 // true
 ```
 
-Note what the second report says: the whole-person erasure found live keys in `default` only, because `address` was already gone. Both erasures are **idempotent** — a subject with no live keys reports `isNoop()` rather than failing — so a request handler can safely retry. Data appended for the same person afterwards is sealed under a **fresh** key and reads normally; only what was sealed under the destroyed keys is gone.
+Note what the second report says: the whole-person erasure found live keys in `default` only, because `address` was already gone. Both erasures are **idempotent** — a subject with no live keys reports `isNoop()` rather than failing — so a request handler can safely retry. On a storage that keeps values [detached](#where-the-ciphertext-is-kept), both reports also say how many values were deleted (`detachedValuesErased()`), and a retry finishes the deletion of an erasure that stopped after destroying the keys. Data appended for the same person afterwards is sealed under a **fresh** key and reads normally; only what was sealed under the destroyed keys is gone.
 
 ## Read Models Are Not Erased
 

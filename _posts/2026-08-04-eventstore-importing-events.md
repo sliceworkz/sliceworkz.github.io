@@ -79,6 +79,8 @@ A [`Shreddable`](/posts/eventstore-erasing-personal-data/) value is stored as a 
 
 The consequence is the obvious one: **a store imported into a deployment whose key store does not hold those keys cannot read any protected value.** Every such read throws a `ShreddingException` naming a key the store never held — an unknown key is deliberately *not* reported as erased, since it far more often means a miswired key store than a deliberate erasure. Migrate the keys alongside the events.
 
+**Where the target keeps the ciphertext is the target's setting.** A storage hands its events up with every value in its envelope, whether it keeps the ciphertext [embedded or detached](/posts/eventstore-erasing-personal-data/#where-the-ciphertext-is-kept-embedded-or-detached), and the target embeds or detaches what it imports by its own placement. So an import converts between the two forms on the way, with no key involved. A detached value whose ciphertext the source already deleted in an erasure travels as its reference alone, and reads as erased on the target once the keys are carried across shredded.
+
 To accept the erasure deliberately — seeding an acceptance environment from production, say, with a history complete in every non-personal respect and permanently unreadable in every personal one — carry the key rows across *shredded*: material gone, reason stamped. The values then read as erased, and the audit says why. That is a stronger guarantee than any scrubbing script, since there is nothing left to scrub around.
 
 ## Import Modes
@@ -239,7 +241,7 @@ What the importer does *not* carry, and the runbook therefore has to:
 
 - **The `btree_gin` extension** on the target database. Let `ENSURE` create the target schema, or install the extension first.
 - **Bookmarks.** Copy `<prefix>bookmarks` across *after* the events. A bookmark stores only event ids — the last event handled and the read position — the import preserves ids, and the target answers both positions from its own events — so the copied table is valid as it stands and both foreign keys hold.
-- **Shredding keys.** Copy `<prefix>shredding_keys` alongside, shredded rows included, so erased values still read as erased.
+- **Shredding keys.** Copy `<prefix>shredding_keys` alongside, shredded rows included, so erased values still read as erased. The detached values need no copying of their own: the import moves them with their events.
 - **Leases** are deliberately not migrated; they expire.
 - **Anything outside the store holding event references** — a read model's own cursor columns, say — holds the source's coordinates. Rebuild such read models on the target rather than resuming them.
 

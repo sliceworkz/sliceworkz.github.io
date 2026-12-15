@@ -5,7 +5,7 @@ title: Automations and Policies
 description: Reacting to what happened — a to-do list worked off by an automation, or a policy that turns one event into one command — and what each costs when the work fails.
 date: 2026-10-11 08:00:00
 categories: [Eventmodeling Documentation,Eventmodeling Guides]
-tags: [eventmodeling, automation, policy, todo list, idempotency, retries, dead letter]
+tags: [eventmodeling, automation, policy, todo list, idempotency, retries, dead letter, partitions]
 ---
 
 Event Modeling has one pattern for "the system does something by itself": **events → to-do list → processor → command → events**. The framework offers it in two forms:
@@ -320,11 +320,45 @@ Every event carries an `x-correlation-id` naming the flow it belongs to — comm
 
 `CorrelatedTodoItem` is that link. The to-do list captures the id where it is visible (`Tracing.readFrom(event).correlationId()` in `apply`, above) and the item carries it. When the item implements the interface, `handle` and `onFailure` get a context whose tracing carries that id, per item, so everything the automation raises for it lands in the same flow as the request that started it. An item that does not implement it gets the batch's tracing, whose id names the automation run. See [Observability and Tracing](/posts/eventmodeling-observability/).
 
-### Parallelism: partition across automations
+### Parallelism: partitions
 
-One automation is **sequential by construction**: one thread, on one leader, the next item only after the current one. That is what makes the order of `streamItems` mean anything, so there is no concurrency setting.
+One partition of an automation is **sequential**: one thread, on one leader, the next item only after the current one. That is what makes the order of `streamItems` mean anything. Where one queue is not fast enough — every item calls a slow external service, a language model or a payment gateway — declare how many partitions the work is spread over:
 
-Where one queue is not fast enough, partition the work across several automation classes, each with its own to-do list over a disjoint, **stable** share of the items. One to-do list class can serve all of them under different `readmodelName()`s. Each automation runs on its own thread under its own lease, so the partitions proceed in parallel — possibly on different instances. Derive the partition from something like the account id, never from arrival order, because ordering holds within one automation and nowhere else.
+```java
+public class ExecuteTransferAutomation implements Automation<TransferToExecute, BankingDomainEvent> {
+
+    @Override
+    public int partitions ( ) {
+        return 4;                       // a power of two, from 1 to Partition.MAX_COUNT (64)
+    }
+    ...
+}
+
+public record TransferToExecute ( TransferId transferId, String toIban, long amountInCents,
+                                  int attempts, Instant dueAt, String correlationId )
+        implements CorrelatedTodoItem, PartitionedTodoItem {
+
+    @Override
+    public String partitionKey ( ) {
+        return toIban;                  // what must stay in order with what: transfers to one account
+    }
+}
+```
+
+- **Each partition is a processor of its own**, named `<automation>~<index>of<count>` (`ExecuteTransferAutomation~2of4`), with its own thread, its own bookmark and its own lease. The leader election spreads the partitions over the instances like any other leader-only processors, and an instance renews all its leases in one storage call.
+- **An item goes to the partition its key hashes into**: the first four bytes of the key's SHA-256, modulo the count (`Partition.indexOf(key, count)`). Items with the same key are handled one after the other, items with different keys may be handled at once, and the order holds per key and nowhere else. Choose the key from what must stay ordered — the account, the customer — never from arrival order.
+- **`handle`, `onFailure` and the to-do list's `streamItems` are called from several threads at once.** Build the to-do list on `PublishingReadModel`, which hands every reader one immutable state, and keep the automation free of mutable fields.
+- **Each partition reads the to-do list and keeps its own items**: `TodoListReadModel.streamItems(Limit, Partition)` defaults to `streamItems` filtered by `Partition.contains(key)`. A to-do list that keeps its items in a database may override it to select a partition at the source — exactly the items `Partition.contains` admits, or two partitions handle the same item.
+- **A failing item holds up its own partition only.** Batch size, backoff, `onFailure` and `AutomationFailed` all apply per partition, as they would to an automation of its own.
+- **`build()` refuses** a count that is not a power of two from 1 to 64, and a count above one whose to-do item type can never name a key: a record, enum or final class that does not implement `PartitionedTodoItem`, or a sealed hierarchy holding one. An item of an open type that answers no key fails its partition's batch with an `IllegalStateException`.
+
+The default, one partition, is one processor taking every item under the automation's own name.
+
+**Changing the count is a change of layout, and two layouts must never run at once.** Each partition's bookmark and lease are named by the count, so an instance on the old count and one on the new hold different leases for the same items, and both handle them. Change it with the automation stopped everywhere: stop every instance and start them on the new version, or stop the automation on every instance through the [management stream](/posts/eventmodeling-running-in-production/#reaching-every-instance-the-management-stream) and roll out the new version without starting any old instance again (a stop by instruction is not remembered across a restart). Nothing has to be migrated. A partition that starts waits for the to-do list to reach the stream head, so it sees what the old layout already resolved as resolved. The old layout's automation bookmarks may be removed afterwards; the **to-do list's** bookmark must not be, or a durable to-do list replays. A count of a power of two means doubling it splits every partition in two and mixes none. A rolling deploy that keeps the count is safe.
+
+**Another layout running is reported, not prevented.** Every instance looks at the storage's live leases once a minute (`-Dsliceworkz.eventmodeling.automation.layout.watch.ms` sets the interval). A live lease of one of its automations under another count raises `AutomationLayoutConflictDetected` (again when the set of layouts changes), and `AutomationLayoutConflictResolved` once it is gone. Meanwhile every partition's `AutomationStatus.conflictingLayouts` names the other counts, and the `automations` [health check](/posts/eventmodeling-running-in-production/#health-what-a-probe-asks-of-an-instance) is `DEGRADED`. It stops nothing: it cannot tell which layout is meant.
+
+Work to split along other lines than a key of the item — different batch sizes, different failure handling — goes to several automation classes instead, each with its own to-do list over a disjoint share of the items. One to-do list class can serve all of them under different `readmodelName()`s.
 
 ### Watching and operating automations
 
@@ -336,10 +370,11 @@ An automation reports its lifecycle as bounded-context events:
 | `AutomationProcessed` | a batch ran, with its metrics (events streamed and handled, duration) |
 | `AutomationFailed` | a batch failed and handled nothing; carries `consecutiveFailedBatches` so you pick your own alerting threshold |
 | `AutomationStopped` | down while its context is up: a `STOP_AUTOMATION`, or an operator stop |
+| `AutomationLayoutConflictDetected` / `AutomationLayoutConflictResolved` | another partition count of this automation is running elsewhere in the deployment, and is gone again — see [Parallelism: partitions](#parallelism-partitions) |
 
 Fold `AutomationStarted`/`AutomationStopped` (the later wins) to answer "is it running". There is no "recovered" event: recovery is the next `AutomationProcessed` with a non-zero `eventsHandled`.
 
-An operator holds `OperationsCapabilities` (see [Who May Do What](/posts/eventmodeling-who-may-do-what/)): `automations()` returns an `AutomationStatus` per automation — `running`, `leader`, `itemsFailed`, `consecutiveFailedBatches`, `lastFailure`, `stoppedBy`. A climbing `consecutiveFailedBatches` with nothing handled is a stall. `stopAutomation(name)` parks one (and hands its lease to another instance); `restartAutomation(name)` puts it back. Restarting without fixing the cause hands the same item over and stops again.
+An operator holds `OperationsCapabilities` (see [Who May Do What](/posts/eventmodeling-who-may-do-what/)): `automations()` returns an `AutomationStatus` per automation, and per partition of a partitioned one — `running`, `leader`, `itemsFailed`, `consecutiveFailedBatches`, `lastFailure`, `stoppedBy`, and `partition`, `partitions` and `conflictingLayouts`. A climbing `consecutiveFailedBatches` with nothing handled is a stall. `stopAutomation(id)` parks one (and hands its lease to another instance); `restartAutomation(id)` puts it back. Either takes a partition's id for one partition, or the automation's name for all of its partitions. Restarting without fixing the cause hands the same item over and stops again.
 
 ## Policies
 
@@ -524,6 +559,7 @@ See [Testing Feature Slices](/posts/eventmodeling-testing/) for both bases, and 
 - `onFailure` decides what a failure costs the rest of the work; the default holds the order.
 - `delayBeforeNextBatch` backs off a failing dependency; `idlePollInterval` paces an idle automation; `batchSize` bounds how stale the list may be.
 - Register the to-do list `.eventuallyConsistent()` beside the automation; `build()` checks.
+- One partition is sequential; `partitions()` spreads the work over several, in order per key. Change the count only with the automation stopped everywhere.
 - A policy maps one event to one command and nothing else; say where it starts and what a rejection does; make its command idempotent.
 
 Next: [Translators, Publishers and Dispatchers](/posts/eventmodeling-translators-publishers-dispatchers/) — how events enter and leave a bounded context.
