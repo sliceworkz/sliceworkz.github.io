@@ -1,6 +1,6 @@
 ---
 title: "Business rules and enforcement levels"
-description: Rules people may break under conditions — declared once, checked by the command, judged by the kernel, previewed before anything is submitted
+description: "Rules people may break under conditions — declared once, checked by the command, judged by the kernel, previewed before anything is submitted"
 library: eventmodeling
 kind: concept
 order: 5

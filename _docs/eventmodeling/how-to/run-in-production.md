@@ -1,6 +1,6 @@
 ---
 title: "Run in production"
-description: PostgreSQL storage, several instances of one deployment, leader election, splitting front and batch instances, failure handling, health probes and the operator's controls.
+description: "PostgreSQL storage, several instances of one deployment, leader election, splitting front and batch instances, failure handling, health probes and the operator's controls."
 library: eventmodeling
 kind: how-to
 order: 13

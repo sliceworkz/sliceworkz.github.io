@@ -1,6 +1,6 @@
 ---
 title: "Project events"
-description: Projecting Domain Events into a read model
+description: "Build a read model from events with a Projector, in batches and from a bookmark."
 library: eventstore
 kind: how-to
 order: 4

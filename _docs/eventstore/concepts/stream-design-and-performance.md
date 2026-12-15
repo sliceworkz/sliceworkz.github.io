@@ -1,6 +1,6 @@
 ---
 title: "Stream design and performance"
-description: Why one stream per context is the DCB default, what a read and a consistency check cost, and what the in-memory store cannot tell you — the measured conclusions of the eventstore benchmark suite
+description: "Why one stream per context is the DCB default, what a read and a consistency check cost, and what the in-memory store cannot tell you — the measured conclusions of the eventstore benchmark suite"
 library: eventstore
 kind: concept
 order: 2

@@ -1,6 +1,6 @@
 ---
 title: "Observe a bounded context"
-description: What a bounded context reports about itself — lifecycle and outcome events for a monitoring stream, scoped observations for metrics and tracing, and correlation ids that follow one flow across every step.
+description: "What a bounded context reports about itself — lifecycle and outcome events for a monitoring stream, scoped observations for metrics and tracing, and correlation ids that follow one flow across every step."
 library: eventmodeling
 kind: how-to
 order: 11

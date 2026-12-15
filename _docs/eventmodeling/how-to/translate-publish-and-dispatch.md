@@ -1,6 +1,6 @@
 ---
 title: "Translate, publish and dispatch"
-description: How events cross the edge of a bounded context — translators bring external events in, publishers map recorded facts into the published language, dispatchers send them out.
+description: "How events cross the edge of a bounded context — translators bring external events in, publishers map recorded facts into the published language, dispatchers send them out."
 library: eventmodeling
 kind: how-to
 order: 8

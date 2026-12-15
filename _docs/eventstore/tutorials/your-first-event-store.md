@@ -1,6 +1,6 @@
 ---
 title: "Your first event store"
-description: Gettings started with the Sliceworkz EventStore
+description: "Create an event store in memory, append events, query them and build a projection."
 library: eventstore
 kind: tutorial
 order: 1
@@ -10,14 +10,12 @@ This guide will help you get started with the EventStore library for Java.
 
 EventStore is a DCB-compliant event storage library that provides dynamic consistency boundaries through tag-based event queries and optimistic locking.
 
-## Setup
-
-### Prerequisites
+## Prerequisites
 
 - Java 21 or higher
 - Maven 3.6.3 or higher
 
-### Installation - import the BOM
+## Installation - import the BOM
 
 Sliceworkz Eventstore is available in <a href="https://mvnrepository.com/artifact/org.sliceworkz">maven central</a>.
 
@@ -44,7 +42,7 @@ Add the EventStore BOM to your project pom.xml to manage dependency versions:
 ...
 ```
 
-#### Add dependencies to your project
+### Add dependencies to your project
 
 For development and testing with in-memory storage:
 
@@ -110,14 +108,13 @@ For testing your application against the event store, add the testing module in 
 ...
 ```
 
-
-### Quick Start Example
+## Quick Start Example
 
 Using the eventstore in basic scenarios is quite straightforward.  We'll go over the different aspects underneath.
 
 A good starting point for further discovery is to look at some small <a href="https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-examples/src/main/java/org/sliceworkz/eventstore/examples">example applications</a> that come with the library
 
-#### 1. Define Your Domain Events
+### 1. Define Your Domain Events
 
 At the basis of your event-sourced applications will be the Event definitions.  The recommended way to express type-safe event hierarchies is to use sealed interfaces with record implementations:
 
@@ -129,7 +126,7 @@ public sealed interface CustomerEvent {
 }
 ```
 
-#### 2. Create an EventStore
+### 2. Create an EventStore
 
 Creating an Eventstore requires selecting an EventStorage.
 
@@ -172,14 +169,12 @@ EventStore eventstore = PostgresEventStorage.newBuilder()
 > The default `DatabaseInitMode` is `ENSURE`, which creates missing tables, indexes, functions and triggers idempotently and leaves your data alone. `.recreateDatabase()`{:.filepath} (`DatabaseInitMode.RECREATE`) drops and recreates everything, **deleting every event** — handy for a test run, never for anything else. For production, the recommended way of working is to connect the DB with a user that only has DML rights, use `.validateDatabase()`{:.filepath} to verify the schema, and create the database schema upfront with the DDL found in the <a href="https://github.com/sliceworkz/eventstore/tree/develop/sliceworkz-eventstore-infra-postgres/src/main/quickstart">quickstart configuration</a>
 {: .prompt-warning }
 
-
-#### 3. Get an EventStream
+### 3. Get an EventStream
 
 An Eventstore gives access to EventStreams, which are identified by a 2-part (context and purpose).
 It also takes the sealed interface class as a parameter to allow typed access to the events in the stream. That class fixes the stream's type parameter: `getEventStream(id, CustomerEvent.class)` is an `EventStream<CustomerEvent>`, and assigning it to an `EventStream<OrderEvent>` does not compile.
 
 All events in the EventStore are of course organised sequentially, an EventStream is actually a subset of the Events in the overall Event history managed by the Eventstore.
-
 
 This example opens a stream in the `customer` context and gives typed access to the CustomerEvents in it:
 
@@ -197,7 +192,7 @@ EventStream<CustomerEvent> stream = eventstore.getEventStream(streamId, Customer
 > **The recommended design is one stream per bounded context**, entities told apart by tags. A conditional append only checks the stream it appends to, so the facts one decision spans have to share a stream — and in a single context stream they always do. Use a purpose to separate *kinds* of stream within a context; a stream per entity is an optimisation with a steep price, weighed in [Stream Design and Performance](/eventstore/concepts/stream-design-and-performance/).
 {: .prompt-info }
 
-#### 4. Append Events
+### 4. Append Events
 
 You're now ready to append Events to your EventStream.
 For now, we'll just add them after whatever Events already exist, without any conditions: no decision was read, so there is no consistency boundary to check.
@@ -214,7 +209,7 @@ stream.append(Event.of(new CustomerNameChanged("Jane"), Tags.none()));
 
 An append without criteria is exactly `stream.append(AppendCriteria.none(), ...)`, which stays valid — use whichever reads better.
 
-#### 5. Query Events
+### 5. Query Events
 
 Of course, an EventStream can also be queried for the Events that are in it.
 
@@ -241,9 +236,9 @@ List<Event<CustomerEvent>> registrations = stream.query(
 This ends our very basic setup of an eventsourced application with Sliceworkz EventStore.
 Before diving into some more advanced scenarios, let's explain some of the required concepts.
 
-### A Quick tour of the Core Concepts
+## A Quick tour of the Core Concepts
 
-#### EventStore
+### EventStore
 
 The Eventstore is the main entry point for interacting with the event storage system (inmemory or postgres-database). 
 It Provides access to EventStreams.
@@ -252,36 +247,35 @@ A storage builder's `buildStore()` gives you one directly. When you hold the `Ev
 
 You would typically create a single EventStore object per application.
 
-#### EventStream
+### EventStream
 
 A type-safe stream of events identified by an `EventStreamId`. Supports both reading (via `query()`) and writing (via `append()`).
 
-#### Event
+### Event
 
 An immutable record containing the domain event data, tags, reference, timestamp, and stream information. 
 
-#### Tags
+### Tags
 
 Key-value pairs attached to events that enable dynamic querying across different event types. This is the foundation of <a href="https://dcb.events">Dynamic Consistency Boundary</a> approach.
 
-#### EventFilter
+### EventFilter
 
 Says **which** events are relevant: event types, the tags a matching event must carry, and optionally the part of the history they are about (`after`/`until`). Build one fluently — `EventFilter.forTypes(CustomerEvent.class).tagged("customer", "123")`, where a sealed root stands for its whole hierarchy — or from its two halves with `EventFilter.of(types, tags)`. Unite filters with `or(...)`. A filter is what you query with, and what a consistency boundary checks.
 
-#### EventQuery
+### EventQuery
 
 Says **how** a filter is read: `EventQuery.of(filter)` plus a direction (`backwards()`), a `limit(n)` and a read bound (`notAfter(reference)`). A plain forward read needs no query — `stream.query(filter)` does it.
 
-#### AppendCriteria
+### AppendCriteria
 
 Controls optimistic locking when appending events. Contains an `EventFilter` (which events are relevant to the decision) and an optional reference to the point the decision was based on. If new matching events exist after the reference, the append fails with `OptimisticLockingException`. Built from a query, it takes the query's filter only.
 
-
-### Dynamic Consistency Boundary - Optimistic Locking with Tags
+## Dynamic Consistency Boundary - Optimistic Locking with Tags
 
 One of the most powerful features of EventStore is the ability to use tags and optimistic locking to implement Dynamic Consistency Boundaries.
 
-#### Scenario: Multiple Customers in One Stream
+### Scenario: Multiple Customers in One Stream
 
 Instead of one stream per customer, use a single stream with tags to identify each customer:
 
@@ -301,7 +295,7 @@ stream.append(Event.of(new CustomerRegistered("123", "John"), Tags.of("customer"
 stream.append(Event.of(new CustomerRegistered("456", "Alice"), Tags.of("customer", "456")));
 ```
 
-#### Query by Tag
+### Query by Tag
 
 Retrieve events for a specific customer:
 
@@ -313,7 +307,7 @@ List<Event<CustomerEvent>> customer123Events = stream.query(
 );
 ```
 
-#### Conditional Append with Optimistic Locking
+### Conditional Append with Optimistic Locking
 
 Ensure no new relevant events exist before appending:
 
@@ -354,7 +348,7 @@ try {
 > The read bound `notAfter(head)` belongs to the *read*, not to the filter. `AppendCriteria.of(query, head)` takes only the query's filter, so handing the append the very query you read with is just as correct as handing it the filter.
 {: .prompt-info }
 
-#### The DCB Pattern
+### The DCB Pattern
 
 This pattern implements the <a href="https://dcb.events/specification">Dynamic Consistency Boundary specification</a>:
 
@@ -367,7 +361,7 @@ This pattern implements the <a href="https://dcb.events/specification">Dynamic C
 This ensures your business decisions are based on complete information and prevents conflicts.
 Any new Events that were appended to the Eventstore that wouldn't have influenced your decision are not blocking the append.
 
-### Event Subscriptions
+## Event Subscriptions
 
 Subscriptions allow your application to be notified of new Events being appended (by another thread, or another process or server in case of postgres/database-storage)
 
@@ -413,8 +407,7 @@ subscription.close();
 > Subscribing registers the stream with the storage, which then holds it while it has a live subscription. Close the `Subscription` handle `subscribe(...)` returns, or the stream, when you are done with it — or close the store, which closes them all. See [Lifecycle and Shutdown](/eventstore/how-to/start-and-close-a-store/).
 {: .prompt-info }
 
-
-### PostgreSQL Configuration
+## PostgreSQL Configuration
 
 Create a `db.properties` file in your working directory (or at the root of the classpath, e.g. `src/main/resources`):
 
@@ -438,11 +431,9 @@ db.nonpooled.datasource.channelBinding=require
 
 Keys in a section are HikariCP properties; keys under `datasource.` go to the JDBC driver. The builder looks for the file at a fixed set of locations and never walks into parent directories — see [where `db.properties` is found](/eventstore/how-to/configure-postgresql-storage/#configuring-an-eventstore-managed-datasource-dbproperties). You can also hand it over directly with `.configuration(Path.of(...))` or `.configuration(properties)`.
 
-
 > **Note:** Eventstore uses up to two different types of connections to your database (pooled and nonpooled).
 The nonpooled ones are used to monitor any event appends on the database by another process.
 This relies on the Postgres LISTEN/NOTIFY mechanism, which doesn't work on a behind a pgbouncer or other server-side connection pooling mechanism.
-
 
 Or configure programmatically:
 
@@ -464,7 +455,7 @@ PostgresEventStorage storage = PostgresEventStorage.newBuilder()
 EventStore eventstore = EventStore.on(storage).build();
 ```
 
-### Shutting Down
+## Shutting Down
 
 `EventStorage`, `EventStore` and `EventStream` all implement `AutoCloseable`. A store that lives as long as the process needs no explicit close — but one created per tenant, per test or per hot reload does, because the PostgreSQL backend runs monitor threads that keep the whole storage reachable.
 
@@ -476,7 +467,7 @@ try ( EventStore eventstore = PostgresEventStorage.newBuilder().buildStore() ) {
 
 `buildStore()` returns a store that owns the storage it created, so closing it closes both. When you build a storage yourself and hand it to several stores, closing a store does **not** close the storage — see [Lifecycle and Shutdown](/eventstore/how-to/start-and-close-a-store/).
 
-### Testing
+## Testing
 
 The `sliceworkz-eventstore-testing` module provides a `given / when / then` fixture over a fresh in-memory store:
 
@@ -515,7 +506,7 @@ void testCustomerNameChange() {
 
 See [Testing Your Application](/eventstore/how-to/test-against-every-backend/) for the full fixture API, including provoking DCB conflicts deterministically.
 
-### Next Steps
+## Next Steps
 
 - Read the [DCB Specification](https://dcb.events/specification/) to understand the theoretical foundation
 - Explore the `sliceworkz-eventstore-examples` module for more complex scenarios
@@ -528,11 +519,11 @@ See [Testing Your Application](/eventstore/how-to/test-against-every-backend/) f
 - Holding personal data in your events? See [Erasing Personal Data](/eventstore/how-to/erase-personal-data/) before your first append, since it decides how the events are declared
 - Moving an existing store to another backend? See [Importing Events Between Stores](/eventstore/how-to/import-and-migrate-events/)
 
-### License
+## License
 
 EventStore is licensed under <a href="https://github.com/sliceworkz/eventstore/blob/develop/LICENSE">LGPL v3.0</a>.
 
-### Support
+## Support
 
 For issues and questions:
 - GitHub Issues: [Report an issue](https://github.com/sliceworkz/eventstore/issues)

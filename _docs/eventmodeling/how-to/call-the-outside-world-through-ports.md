@@ -1,6 +1,6 @@
 ---
 title: "Call the outside world through ports"
-description: How a feature slice reaches outside its bounded context through a port the application binds, and how every call through it is timed, sorted into an answer or a failure, and attributed to the slice that made it.
+description: "How a feature slice reaches outside its bounded context through a port the application binds, and how every call through it is timed, sorted into an answer or a failure, and attributed to the slice that made it."
 library: eventmodeling
 kind: how-to
 order: 9

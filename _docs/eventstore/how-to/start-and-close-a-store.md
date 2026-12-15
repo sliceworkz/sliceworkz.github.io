@@ -1,6 +1,6 @@
 ---
 title: "Start and close a store"
-description: Starting, closing and releasing EventStorage, EventStore and EventStream
+description: "Start a storage, and close storages, stores and streams in the right order."
 library: eventstore
 kind: how-to
 order: 11

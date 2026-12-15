@@ -1,7 +1,9 @@
 # sliceworkz.github.io
 
-Documentation website for the Sliceworkz libraries (Jekyll, Chirpy theme): the eventstore and
-eventmodeling guides live in `_posts/`, the landing pages in `_tabs/`.
+Documentation website for the Sliceworkz libraries (Jekyll, a theme of its own), organized with Diátaxis.
+`README.md` says where everything is. The documentation pages live in `_docs/<library>/<kind>/<slug>.md` (served at
+`/<library>/<kind>/<slug>/`), pages about both libraries or the project in `_docs/start|concepts|releases|project`,
+and every release in `_data/releases.yml`.
 
 ## Writing the documentation
 
@@ -15,5 +17,10 @@ eventmodeling guides live in `_posts/`, the landing pages in `_tabs/`.
   quickstarts and the version each quickstart says it uses.
 - Wording about the *reader's own* history is fine — renaming their event classes, upcasting their
   legacy events, a lease's previous leader, upgrading PostgreSQL.
+- Write per kind: a tutorial is a lesson a newcomer follows to something that works, a how-to guide one practical
+  task, reference dry and complete lookup, a concept page the why and the trade-offs.
+- Never mention the Sliceworkz Dashboard or the Modeler: they are not open source.
+- The colours blue, green, purple and yellow mean Event Modeling elements (command, read model, automation,
+  integration event); use them only with that meaning.
 - Verify every signature in a code sample against the library source of the release being documented
   (github.com/sliceworkz/eventstore, github.com/sliceworkz/eventmodeling); never guess an API.

@@ -1,6 +1,6 @@
 ---
 title: "Choosing a read model"
-description: The ladder of read models in Sliceworkz EventModeling, from a live model projected per read, kept per key in a cache, to background projections, seeded reads and snapshots, and when to climb each step.
+description: "The ladder of read models in Sliceworkz EventModeling, from a live model projected per read, kept per key in a cache, to background projections, seeded reads and snapshots, and when to climb each step."
 library: eventmodeling
 kind: concept
 order: 3

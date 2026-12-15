@@ -1,6 +1,6 @@
 ---
 title: "Query events"
-description: Querying for Domain Events
+description: "Read events by type and tag, backwards, bounded, paged, raw or across streams."
 library: eventstore
 kind: how-to
 order: 3

@@ -1,6 +1,6 @@
 ---
 title: "Configure PostgreSQL storage"
-description: Configuring PostgreSQL EventStorage
+description: "Set up the PostgreSQL storage: connection, schema, roles, notifications and the settings that matter in production."
 library: eventstore
 kind: how-to
 order: 9

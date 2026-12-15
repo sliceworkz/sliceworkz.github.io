@@ -1,6 +1,6 @@
 ---
 title: "Erase a person's data"
-description: Declaring personal data as Shreddable values in domain events, configuring where the keys live, erasing a person or one category of their data, and what erasure does not reach.
+description: "Declaring personal data as Shreddable values in domain events, configuring where the keys live, erasing a person or one category of their data, and what erasure does not reach."
 library: eventmodeling
 kind: how-to
 order: 10

@@ -1,6 +1,6 @@
 ---
 title: "Build an SQL read model"
-description: Writing eventually consistent read models into SQL tables with SqlReadModelProjector and SqlReadModelQuery, with the projector's position committed in the same transaction as its rows.
+description: "Writing eventually consistent read models into SQL tables with SqlReadModelProjector and SqlReadModelQuery, with the projector's position committed in the same transaction as its rows."
 library: eventmodeling
 kind: how-to
 order: 5
@@ -170,7 +170,7 @@ reference of its last event into a `<prefix>_projection_bookmark` table (here
 `rm_register_projection_bookmark`), **inside the transaction that writes the batch's rows**. The rows and
 the position become durable together and cannot disagree. At start-up the projector resumes from that
 table (`resumeFrom()`). The framework's bookmark in the event store is still written after each batch, as
-the record operators and the dashboard see, but the projector never reads it back.
+the record operators and monitoring tools see, but the projector never reads it back.
 
 The row is keyed by `bookmarkReader()`, which defaults to `readmodelName()`, the class' simple name. Two
 read models sharing a prefix therefore do not share a position.

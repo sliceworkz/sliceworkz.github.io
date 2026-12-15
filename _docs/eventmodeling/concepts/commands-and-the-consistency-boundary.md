@@ -1,6 +1,6 @@
 ---
 title: "Commands and the consistency boundary"
-description: How a command decides on history, raises domain events and gets its append checked against everything it read
+description: "How a command decides on history, raises domain events and gets its append checked against everything it read"
 library: eventmodeling
 kind: concept
 order: 2

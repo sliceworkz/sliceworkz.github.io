@@ -1,6 +1,6 @@
 ---
 title: "Monitor with Prometheus and Grafana"
-description: Observing the Eventstore with the metrics or tracing library of your choice, through the EventStoreObserver SPI, and asking a storage for its health — with Micrometer, Prometheus and Grafana as the worked example
+description: "Observing the Eventstore with the metrics or tracing library of your choice, through the EventStoreObserver SPI, and asking a storage for its health — with Micrometer, Prometheus and Grafana as the worked example"
 library: eventstore
 kind: how-to
 order: 17

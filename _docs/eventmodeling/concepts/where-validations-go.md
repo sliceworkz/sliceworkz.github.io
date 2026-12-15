@@ -1,6 +1,6 @@
 ---
 title: "Where a validation goes"
-description: One place for each kind of check, and why a validation runs before events exist or never
+description: "One place for each kind of check, and why a validation runs before events exist or never"
 library: eventmodeling
 kind: concept
 order: 4

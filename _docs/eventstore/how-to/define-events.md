@@ -1,6 +1,6 @@
 ---
 title: "Define events"
-description: Defining Domain Events in the Eventstore
+description: "Model your events as sealed records, and evolve them as your domain changes."
 library: eventstore
 kind: how-to
 order: 1

@@ -1,6 +1,6 @@
 ---
 title: "Tag events with entities"
-description: Declaring the kinds of thing your events are about, with an id type per entity and type-safe tags
+description: "Declaring the kinds of thing your events are about, with an id type per entity and type-safe tags"
 library: eventmodeling
 kind: how-to
 order: 1

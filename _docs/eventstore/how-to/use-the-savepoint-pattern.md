@@ -1,6 +1,6 @@
 ---
 title: "Use the savepoint pattern"
-description: Efficient projection initialization using savepoint events
+description: "Start a projection from the latest savepoint event, rather than from the beginning of the stream."
 library: eventstore
 kind: how-to
 order: 7
@@ -8,7 +8,7 @@ order: 7
 
 This guide covers the savepoint pattern — a technique for avoiding full event replays when initializing projections, using the `initQuery()` method of a projection.
 
-### The Problem: Full Replays
+## The Problem: Full Replays
 
 Projections build read models by processing events sequentially. When a projection is initialized from scratch, it replays every event from the beginning of the stream:
 
@@ -22,7 +22,7 @@ For streams with thousands or millions of events, this can be slow. Every time a
 
 Bookmarking solves this for long-lived projections that persist their position. But not every projection needs or wants that infrastructure. Some projections are short-lived, created on-the-fly to answer a specific question and then discarded. For these, replaying the full stream on every instantiation is wasteful.
 
-### Savepoints: A Domain-Driven Solution
+## Savepoints: A Domain-Driven Solution
 
 A **savepoint** is a regular domain event that summarizes the state of a projection at a point in time. It is not a framework construct — it is a pure business event, appended by your application whenever you decide it makes sense.
 
@@ -48,7 +48,7 @@ sealed interface StockEvent {
 
 With a savepoint in the stream, a new projection does not need to replay every movement from the beginning. It can jump to the most recent savepoint, initialize from there, and then process only the movements that came after.
 
-### Using initQuery
+## Using initQuery
 
 The `Projection` interface provides an optional `initQuery()` method that enables this pattern:
 
@@ -97,7 +97,7 @@ The key elements:
 - **`eventFilter()`** selects the movements (`StockAdded`, `StockPicked`) — but **not** `StockCounted`. It is read forward, which is what the default `eventQuery()` does with it, so there is no query to write
 - **`when()`** handles all three event types, since it receives events from both queries
 
-### How the Projector Executes It
+## How the Projector Executes It
 
 When the Projector runs a projection that has an `initQuery()`, the execution proceeds in two phases:
 
@@ -109,7 +109,7 @@ On subsequent runs of the same Projector instance, the initQuery is skipped — 
 
 If the handler throws on the savepoint — a savepoint written by a buggy version, say — the run fails as a `ProjectorException` naming the savepoint event, and the cursor goes back to where the run started. The next run therefore re-runs `initQuery()` rather than starting the delta query from a projection that was never initialised. `initQuery()` returning `null` is tolerated and means the same as the default, `EventQuery.of(EventFilter.matchNone())`: no savepoint phase.
 
-### A Full Example
+## A Full Example
 
 Here is a complete walkthrough showing the savepoint pattern in action:
 
@@ -130,7 +130,7 @@ stream.append(Event.of(new StockAdded(product, 50), tags));
 stream.append(Event.of(new StockPicked(product, 20), tags));
 ```
 
-#### First run — no savepoint exists
+### First run — no savepoint exists
 
 ```java
 StockLevelProjection projection = new StockLevelProjection(product);
@@ -142,7 +142,7 @@ System.out.println("Events handled: " + metrics.eventsHandled());   // 5
 
 No savepoint exists yet, so the `initQuery()` returns nothing and the main query replays all five movements from the beginning. The pattern degrades gracefully — no special handling needed.
 
-#### Append a savepoint
+### Append a savepoint
 
 ```java
 stream.append(Event.of(new StockCounted(product, 115), tags));
@@ -150,7 +150,7 @@ stream.append(Event.of(new StockCounted(product, 115), tags));
 
 This records the current stock level as a domain event. It is the application's choice when to do this — after a batch of operations, on a schedule, or triggered by a manual stock count.
 
-#### Second run — savepoint found
+### Second run — savepoint found
 
 ```java
 // More movements after the savepoint
@@ -167,7 +167,7 @@ System.out.println("Queries done: " + metrics2.queriesDone());          // 2
 
 This time the `initQuery()` finds the `StockCounted(115)` savepoint. The projection initializes with `level = 115`, then processes only the two movements after it. Three events handled total (1 savepoint + 2 movements), two queries done (1 initQuery + 1 main query) — instead of replaying all eight events from the beginning.
 
-#### Fixing a bad savepoint
+### Fixing a bad savepoint
 
 ```java
 stream.append(Event.of(new StockCounted(product, 133), tags));
@@ -182,9 +182,9 @@ System.out.println("Events handled: " + metrics3.eventsHandled());      // 2
 
 The `initQuery()` always finds the most recent savepoint. If a previous savepoint was incorrect, just append a corrected one — the next projection run picks it up automatically.
 
-### Design Decisions
+## Design Decisions
 
-#### Keep initQuery and eventFilter separate
+### Keep initQuery and eventFilter separate
 
 The `StockCounted` event type appears **only** in the `initQuery()`, not in the `eventFilter()`. This is intentional:
 
@@ -192,7 +192,7 @@ The `StockCounted` event type appears **only** in the `initQuery()`, not in the 
 - There is no risk of double-processing a savepoint that happens to fall within the main query's range
 - Each has a clear responsibility: initQuery initializes, eventFilter selects the deltas
 
-#### Savepoints are pure domain events
+### Savepoints are pure domain events
 
 Savepoints are ordinary events appended to the stream with `stream.append()`. There is no special framework API or savepoint-specific storage. This means:
 
@@ -201,11 +201,11 @@ Savepoints are ordinary events appended to the stream with `stream.append()`. Th
 - They are visible in queries like any other event
 - They participate in the normal event history
 
-#### Graceful degradation
+### Graceful degradation
 
 When no savepoint exists — for example, on the very first run before any savepoint has been appended — the `initQuery()` returns nothing and the main read replays from the beginning. No special configuration or fallback logic is needed.
 
-### Savepoints in a Decision
+## Savepoints in a Decision
 
 The same shape works without a `Projector`, when a command reads its facts by hand. A savepoint is then a business bound on the filter: the movements recorded *after* the last count are relevant, nothing before it. Each item of a filter carries its own bounds, so that is one filter, and the read and the consistency check agree on it:
 
@@ -229,7 +229,7 @@ List<Event<StockEvent>> delta = stream.query(EventQuery.of(movements).notAfter(h
 
 The `after` bound costs the consistency check nothing: it lies before the head, so `AppendCriteria` drops it and checks for any movement after the head, as it should. A new `StockCounted` appended meanwhile does not invalidate the decision — add `StockCounted` to the checked filter with `.or(...)` if it should.
 
-### Savepoints vs Bookmarking
+## Savepoints vs Bookmarking
 
 Both savepoints and bookmarking address the problem of avoiding full replays, but they serve different purposes:
 
@@ -246,7 +246,7 @@ Both savepoints and bookmarking address the problem of avoiding full replays, bu
 
 The savepoint pattern is particularly well-suited for projections that are created on-the-fly — for example, to answer a specific query in an API request. Instead of maintaining a long-lived bookmarked projection, you instantiate a projection, let it catch up from the latest savepoint, and discard it when you are done.
 
-### When to Create Savepoints
+## When to Create Savepoints
 
 The choice of when to append savepoint events is entirely up to the application. Some common strategies:
 

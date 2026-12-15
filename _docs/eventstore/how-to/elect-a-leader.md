@@ -1,6 +1,6 @@
 ---
 title: "Elect a leader with leases"
-description: Electing one processor among several instances, with fencing tokens and priority-based handover
+description: "Electing one processor among several instances, with fencing tokens and priority-based handover"
 library: eventstore
 kind: how-to
 order: 14

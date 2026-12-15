@@ -1,6 +1,6 @@
 ---
 title: "React to appends"
-description: Notifying your application about Eventstore activity
+description: "Have your application told when events are appended or bookmarks placed."
 library: eventstore
 kind: how-to
 order: 6

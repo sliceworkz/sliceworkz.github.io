@@ -1,6 +1,6 @@
 ---
 title: "Test slices"
-description: The published test bases of sliceworkz-eventmodeling-testing — given/when/then for commands, aggregates, read models, caching read models, automations, policies, translators, publishers, dispatchers and SQL read models — and how to run every one of them against every event storage you deploy on.
+description: "The published test bases of sliceworkz-eventmodeling-testing — given/when/then for commands, aggregates, read models, caching read models, automations, policies, translators, publishers, dispatchers and SQL read models — and how to run every one of them against every event storage you deploy on."
 library: eventmodeling
 kind: how-to
 order: 12

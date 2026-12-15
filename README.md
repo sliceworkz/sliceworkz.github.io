@@ -1,43 +1,49 @@
-# Chirpy Starter
+# sliceworkz.github.io
 
-[![Gem Version](https://img.shields.io/gem/v/jekyll-theme-chirpy)][gem]&nbsp;
-[![GitHub license](https://img.shields.io/github/license/cotes2020/chirpy-starter.svg?color=blue)][mit]
+The documentation website of the Sliceworkz open source libraries, Eventstore and Eventmodeling, published at
+https://sliceworkz.github.io. It is a Jekyll site with a theme of its own, organized with
+[Diátaxis](https://diataxis.fr): per library, tutorials, how-to guides, reference and concepts.
 
-When installing the [**Chirpy**][chirpy] theme through [RubyGems.org][gem], Jekyll can only read files in the folders
-`_data`, `_layouts`, `_includes`, `_sass` and `assets`, as well as a small part of options of the `_config.yml` file
-from the theme's gem. If you have ever installed this theme gem, you can use the command
-`bundle info --path jekyll-theme-chirpy` to locate these files.
+## Run it locally
 
-The Jekyll team claims that this is to leave the ball in the user’s court, but this also results in users not being
-able to enjoy the out-of-the-box experience when using feature-rich themes.
-
-To fully use all the features of **Chirpy**, you need to copy the other critical files from the theme's gem to your
-Jekyll site. The following is a list of targets:
-
-```shell
-.
-├── _config.yml
-├── _plugins
-├── _tabs
-└── index.html
+```bash
+bundle config set --local path vendor/bundle
+bundle install
+bundle exec jekyll serve          # http://localhost:4000
 ```
 
-To save you time, and also in case you lose some files while copying, we extract those files/configurations of the
-latest version of the **Chirpy** theme and the [CD][CD] workflow to here, so that you can start writing in minutes.
+Search works on a built site only, after indexing it with [Pagefind](https://pagefind.app) (Node.js 22):
 
-## Usage
+```bash
+bundle exec jekyll build && npx pagefind --site _site && npx serve _site
+```
 
-Check out the [theme's docs](https://github.com/cotes2020/jekyll-theme-chirpy/wiki).
+## Where things are
 
-## Contributing
+| Path | What it holds |
+|---|---|
+| `index.html`, `eventstore.md`, `eventmodeling.md`, `releases.html`, `search.html` | the home page, the two library pages, releases and support, search |
+| `_docs/<library>/<tutorials\|how-to\|reference\|concepts>/<slug>.md` | the documentation pages, served at `/<library>/<kind>/<slug>/` |
+| `_docs/start`, `_docs/concepts`, `_docs/releases`, `_docs/project` | pages about both libraries or the project |
+| `_data/releases.yml` | every release, its date, status and summary: the one place a release is entered |
+| `_data/libraries.yml`, `decisions.yml`, `opensource.yml` | the text of the library pages and the home page |
+| `_data/kinds.yml`, `sections.yml` | the four kinds of documentation and the site sections, with their icons |
+| `_layouts`, `_includes`, `assets/css`, `assets/js`, `assets/img` | the theme |
 
-This repository is automatically updated with new releases from the theme repository. If you encounter any issues or want to contribute to its improvement, please visit the [theme repository][chirpy] to provide feedback.
+A documentation page has this front matter:
 
-## License
+```yaml
+---
+title: "Query events"
+description: One sentence saying what the reader gets from this page.
+library: eventstore          # eventstore, eventmodeling, or site
+kind: how-to                 # tutorial, how-to, reference or concept; site pages use section: instead
+order: 3                     # its place in the navigation
+related: [/eventstore/how-to/project-events/]   # optional
+---
+```
 
-This work is published under [MIT][mit] License.
+## Publishing
 
-[gem]: https://rubygems.org/gems/jekyll-theme-chirpy
-[chirpy]: https://github.com/cotes2020/jekyll-theme-chirpy/
-[CD]: https://en.wikipedia.org/wiki/Continuous_deployment
-[mit]: https://github.com/cotes2020/chirpy-starter/blob/master/LICENSE
+`.github/workflows/pages-deploy.yml` builds the site, indexes it for search and checks its links on every push and
+pull request, and publishes it to GitHub Pages from `main`.

@@ -1,6 +1,6 @@
 ---
 title: "Append events"
-description: Appending Domain Events to the Eventstore
+description: "Append events with tags, conditionally with optimistic locking, and idempotently."
 library: eventstore
 kind: how-to
 order: 2

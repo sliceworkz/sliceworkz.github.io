@@ -1,6 +1,6 @@
 ---
 title: "Your first bounded context"
-description: Getting started with Sliceworkz EventModeling
+description: "Build a small banking bounded context from feature slices, execute a command and read the result."
 library: eventmodeling
 kind: tutorial
 order: 1
@@ -10,17 +10,14 @@ This guide gets you started with Sliceworkz EventModeling, an opinionated Java f
 
 Every box on an event model has a home in the framework: a **command** raises **domain events**, a **read model** answers questions out of them, an **automation** or a **policy** reacts to them, a **translator** takes in what other systems tell you, and a **publisher** and **dispatcher** tell other systems what happened. Each vertical slice of the model becomes a **feature slice** in the code. Underneath, everything is stored in the <a href="/eventstore/">Sliceworkz Eventstore</a>, and every command decides within a **Dynamic Consistency Boundary** (DCB) rather than an aggregate.
 
-## Quickstart Guide
-
 We build a small banking context: open an account, deposit money into it, and read it back two ways — one read model projected on demand, one projected in the background. The guide uses version **0.13.0**, built on Eventstore 0.16.0.
 
-
-### Prerequisites
+## Prerequisites
 
 - Java 21 or later
 - Maven
 
-### Step 1: Add the Maven Dependencies
+## Step 1: Add the Maven Dependencies
 
 Sliceworkz EventModeling is available in <a href="https://mvnrepository.com/artifact/org.sliceworkz">Maven Central</a>. Its modules — and the Eventstore modules it builds on — are versioned together in a Bill-of-Materials pom. Import it:
 
@@ -74,7 +71,7 @@ For production, use `sliceworkz-eventstore-infra-postgres` instead of the in-mem
 
 The framework logs through SLF4J; add the binding of your choice (Logback, for instance) to see what it reports.
 
-### Step 2: Define the Domain
+## Step 2: Define the Domain
 
 A bounded context has three kinds of events: **domain events** it records itself, **inbound events** other systems tell it, and **outbound events** it publishes. Next to them sit the **entities** — the kinds of thing events are about — each with an id type of its own.
 
@@ -122,7 +119,7 @@ public interface BankingDomain {
 - An `Entity` names a tag key and makes the ids of its kind: `ACCOUNT.newId()` mints one, `ACCOUNT.tag(id)` tags an event with it. Because `AccountId` and `CustomerId` are different types, swapping them is a compile error rather than a query that silently finds nothing. See [Entities, Typed Ids and Tags](/eventmodeling/how-to/tag-events-with-entities/).
 - Records carried inside events keep a lenient constructor: they are rebuilt from stored history on every read, so a constructor that throws turns a tightened rule into an unreadable event. Validation happens before events exist — see [Where a Validation Goes](/eventmodeling/concepts/where-validations-go/).
 
-### Step 3: Declare the Bounded Context
+## Step 3: Declare the Bounded Context
 
 The bounded context is the entry point to the application. Declare an interface for it, plus a narrower one for the code that only drives the domain:
 
@@ -153,7 +150,7 @@ public interface Banking
 - `Banking` groups the three event types into one type, so feature slices and the builder name `Banking` instead of three type arguments.
 - A built `Banking` can do everything: execute commands, erase personal data, stop automations, terminate itself. `BankingApi` carries only what application code needs — `execute`, `evaluate`, `read` and `aggregate` — and since `Banking` extends it, handing it out costs nothing but the reference type. See [Who May Do What](/eventmodeling/concepts/who-may-do-what/).
 
-### Step 4: A State Change — Opening an Account
+## Step 4: A State Change — Opening an Account
 
 Every slice of the event model becomes a feature slice: a package holding a class annotated `@FeatureSlice` and the components of the slice.
 
@@ -229,7 +226,7 @@ public class OpenAccountCommand implements CommandWithResult<BankingDomainEvent,
 - `noDecisionModels()` is the explicit statement that this command decides on nothing; it hands back the result to raise events on.
 - Every event is tagged with the entities it is about: `raiseEvent(event, Tag...)` takes the entities' tags directly. Tags are how read models and decision models find events.
 
-### Step 5: A State Change with a Decision — Depositing Money
+## Step 5: A State Change with a Decision — Depositing Money
 
 A deposit is only meaningful on an account that exists, so this command decides on history. What a command decides on is a **decision model**: a small projection the command builds inline.
 
@@ -341,7 +338,7 @@ public class DepositFeatureSlice implements Slice<Banking> {
 - A rule history rejects is a `BusinessException`, not an `IllegalStateException`: the framework reports it as a rejection (`CommandRejected`), not as a failure, and the caller can tell the two apart.
 - Commands never decide on a read model. A read model read from a command sits outside the consistency boundary — see [Commands and Decision Models](/eventmodeling/concepts/commands-and-the-consistency-boundary/).
 
-### Step 6: A State View — Account Details
+## Step 6: A State View — Account Details
 
 A read model answers a question out of events. This one is **live**: projected when it is read, so it is always current.
 
@@ -426,7 +423,7 @@ public class AccountDetailsFeatureSlice implements Slice<Banking> {
 - Every registration says how the read model is projected — `.live()` or `.eventuallyConsistent()`. `build()` rejects one that does not.
 - A live read model is right whenever the events it replays are bounded by design, as here: one account's events. See [Choosing a Read Model](/eventmodeling/concepts/choosing-a-read-model/) for what to do when they are not.
 
-### Step 7: A State View in the Background — Account Overview
+## Step 7: A State View in the Background — Account Overview
 
 A list of every account spans all accounts, so replaying it per read would get slower forever. It is projected once, in the background, and reads become free. That makes it **eventually consistent**: it lags the latest events by a moment.
 
@@ -499,7 +496,7 @@ public class AccountOverviewFeatureSlice implements Slice<Banking> {
 - `PublishingReadModel` is the base to extend. You write a state type, an initial value and a fold (`apply`); it publishes the state together with the position it reflects, once per batch, as one immutable value. A reader on another thread can never see a half-applied batch, and `published()` tells the caller exactly how current the answer is.
 - Keep the state immutable: `apply` returns a new value rather than changing the old one.
 
-### Step 8: Build, Start and Use the Bounded Context
+## Step 8: Build, Start and Use the Bounded Context
 
 Create `BankingApplication.java`:
 
@@ -580,7 +577,7 @@ public class BankingApplication {
 - `published()` hands back the state and the position it reflects as one observation, so a caller can check whether its own write is included instead of guessing.
 - The context closes the event store it built; the storage came from you, so you close it, after the context.
 
-### Step 9: Run the Application
+## Step 9: Run the Application
 
 ```bash
 mvn clean compile exec:java -Dexec.mainClass="com.example.banking.BankingApplication"
@@ -596,7 +593,7 @@ Overview: [AccountSummary[accountId=b8c6c4ec-..., customerId=57db479c-..., openD
 
 The overview may say `includes our account: false` on another run: the background projector had not reached the new account yet. That is what eventually consistent means, and `published()` is what lets the caller see it.
 
-### Step 10: Test a Command
+## Step 10: Test a Command
 
 The testing module's `CommandTest` runs a command against a fresh bounded context, given a history:
 
@@ -654,7 +651,7 @@ class DepositCommandTest extends CommandTest<BankingDomainEvent, BankingInboundE
 
 Annotate a test `@ForEachBackend` instead of `@Test` to run it against every event storage you register, PostgreSQL included. See [Testing Feature Slices](/eventmodeling/how-to/test-slices/).
 
-### Project Structure
+## Project Structure
 
 ```
 src/main/java/com/example/banking/
@@ -680,7 +677,7 @@ src/test/java/com/example/banking/features/deposit/
 └── DepositCommandTest.java
 ```
 
-### Next Steps
+## Next Steps
 
 The guides take each part further:
 

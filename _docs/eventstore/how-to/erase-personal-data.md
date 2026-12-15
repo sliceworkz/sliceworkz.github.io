@@ -1,6 +1,6 @@
 ---
 title: "Erase personal data"
-description: Crypto-shredding — protecting personal data with Shreddable values, and erasing it by destroying keys rather than rewriting events
+description: "Protect personal data with Shreddable values, and erase a person by destroying their keys."
 library: eventstore
 kind: how-to
 order: 15

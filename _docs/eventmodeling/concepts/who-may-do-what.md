@@ -1,6 +1,6 @@
 ---
 title: "Who may do what"
-description: Handing each caller the narrow capability type its job needs instead of the whole bounded context
+description: "Handing each caller the narrow capability type its job needs instead of the whole bounded context"
 library: eventmodeling
 kind: concept
 order: 6

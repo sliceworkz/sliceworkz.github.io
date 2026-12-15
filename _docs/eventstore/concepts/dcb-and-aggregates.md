@@ -1,17 +1,16 @@
 ---
 title: "Dynamic consistency boundaries and aggregates"
-description: Aggregates and Dynamic Consistency Boundary
+description: "How dynamic consistency boundaries relate to aggregates, and when each shape of decision fits."
 library: eventstore
 kind: concept
 order: 1
 ---
 
-## Aggregates and Dynamic Consistency Boundaries
 
 This guide explores the aggregate pattern from DDD tactical design and how Dynamic Consistency Boundaries (DCB) offer a flexible alternative for managing consistency in event-sourced systems.
 While there are many ways to implement Aggregates, we focus on event sourced applications implemented on the Sliceworkz Eventstore library, so all what follows is written from that perspective.
 
-### Aggregate Concept
+## Aggregate Concept
 
 An **aggregate** is a tactical design pattern from Domain-Driven Design (DDD) that structures applications around consistency boundaries. The **aggregate root** is the entry point for all operations on the aggregate.
 
@@ -42,7 +41,7 @@ EventStream<StudentDomainEvent>  students = eventStore.getEventStream(learning, 
 EventStream<CourseDomainEvent>   courses  = eventStore.getEventStream(learning, CourseDomainEvent.class);
 ```
 
-### Code Example: Student
+## Code Example: Student
 
 A Student aggregate that manages registration, name changes, and unsubscription:
 
@@ -150,7 +149,7 @@ void saveStudent(Student student, List<StudentDomainEvent> events) {
 }
 ```
 
-### Code Example: Course
+## Code Example: Course
 
 A Course aggregate managing course definition, capacity, and cancellation can be created in the exact same way:
 
@@ -256,7 +255,7 @@ void saveCourse(Course course, List<CourseDomainEvent> events) {
 }
 ```
 
-### Limitations of Aggregates
+## Limitations of Aggregates
 
 Consider extending these examples with a subscription concept where:
 - A student can subscribe to **maximum 5 courses**
@@ -288,7 +287,7 @@ public List<CourseEvents> acceptSubscription(String studentId) {
 
 Both invariants require information from **both** aggregates, yet aggregates are designed to be independent consistency boundaries. You're stuck.
 
-### Aggregates or Dynamic Consistency Boundaries?
+## Aggregates or Dynamic Consistency Boundaries?
 
 Sara Pellegrini's articles series starting from ["I am here to kill the aggregate"](https://sara.event-thinking.io/2023/04/kill-aggregate-chapter-1-I-am-here-to-kill-the-aggregate.html) challenge the fixed consistency boundary of aggregates, and offer an elegant solution called Dynamic Consistency Boundaries (DCB).
 If you don't yet fully understand or appreciate the brilliant combination of simplicity and power found in what she proposes, do yourself a favor and go read her articles and watch her talks.
@@ -323,7 +322,7 @@ The **aggregate boundary is fixed** by design—which works well in many situati
 
 Once you're into DCB, chances are you will kill your aggregates (all of them).  Let's for now assume in this example we'll only use it in a complementary way when we hit the limitations of our Aggregates.
 
-### Code Example: Combining Aggregates & DCB
+## Code Example: Combining Aggregates & DCB
 
 Define a new Domain Event to register course subscriptions:
 
@@ -365,7 +364,6 @@ class RegistrationDecisionModel implements EventHandler<LearningDomainEvent> {
 		// all matching events (a union of filters)
 		return studentFacts.or(courseFacts);
 	}
-
 
 	@Override
 	public void when(Event<LearningDomainEvent> event) {

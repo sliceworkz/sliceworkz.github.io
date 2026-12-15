@@ -1,6 +1,6 @@
 ---
 title: "Import and migrate events"
-description: Copying, migrating and cloning event stores with EventStoreImporter
+description: "Copy, archive, clone or migrate event stores with EventStoreImporter."
 library: eventstore
 kind: how-to
 order: 13

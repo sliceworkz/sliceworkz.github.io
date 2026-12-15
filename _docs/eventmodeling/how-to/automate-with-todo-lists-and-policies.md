@@ -1,6 +1,6 @@
 ---
 title: "Automate with to-do lists and policies"
-description: Reacting to what happened — a to-do list worked off by an automation, or a policy that turns one event into one command — and what each costs when the work fails.
+description: "Reacting to what happened — a to-do list worked off by an automation, or a policy that turns one event into one command — and what each costs when the work fails."
 library: eventmodeling
 kind: how-to
 order: 7

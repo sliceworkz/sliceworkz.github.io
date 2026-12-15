@@ -1,6 +1,6 @@
 ---
 title: "Bounded contexts and feature slices"
-description: How a bounded context is declared, built from feature slices, deployed in parts, started and shut down
+description: "How a bounded context is declared, built from feature slices, deployed in parts, started and shut down"
 library: eventmodeling
 kind: concept
 order: 1
@@ -161,7 +161,7 @@ The two kinds of hook do different work:
 
 All eight hooks have empty default implementations; a slice overrides the ones it uses.
 
-The four aspects exist so that one slice can run in several places. The read model that answers a query, the projector keeping a shared SQL read model up to date, and the automation driving work forward need not live in the same process. The Projects context in the Sliceworkz Modeler registers its SQL projector from `configureProjection` and the query object reading the same tables from `configureQuery`:
+The four aspects exist so that one slice can run in several places. The read model that answers a query, the projector keeping a shared SQL read model up to date, and the automation driving work forward need not live in the same process. A slice can register its SQL projector from `configureProjection` and the query object reading the same tables from `configureQuery`:
 
 ```java
 @Override
@@ -230,7 +230,7 @@ The framework works out which Event Modeling pattern a slice is (`SliceType`) fr
 
 The read-only slice is a *state view*, as Event Modeling calls it.
 
-The rule is the one the Sliceworkz Modeler applies to a modeled slice, so a slice in the code and the same slice in the model come out as the same type. Three consequences:
+The rule is the one Event Modeling applies to a slice in a model, so a slice in the code and the same slice in the model come out as the same type. Three consequences:
 
 - **Only what is registered counts.** A slice that executes a command from an endpoint in `startCommand` but never registers it is `UNDEFINED`. Declare the command with `builder.command(...)`.
 - **A command beside a read model is an automation**, exactly as in the model: the read model is read as the todo list the command is issued from. A command and the live read model its screen shows are two slices in Event Modeling — split them, and both types come out right.

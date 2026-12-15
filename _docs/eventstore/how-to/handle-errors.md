@@ -1,6 +1,6 @@
 ---
 title: "Handle errors"
-description: The exceptions the EventStore throws, and which of them are worth retrying
+description: "The exceptions the EventStore throws, and which of them are worth retrying"
 library: eventstore
 kind: how-to
 order: 12

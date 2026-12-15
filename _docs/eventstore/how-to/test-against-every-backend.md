@@ -1,6 +1,6 @@
 ---
 title: "Test against every backend"
-description: The given/when/then fixture, and the compliance suite for custom storage backends
+description: "Test your decisions with the given/when/then fixture, and run the compliance suite against every storage you use."
 library: eventstore
 kind: how-to
 order: 16

@@ -1,16 +1,15 @@
 ---
 title: "Bookmark a reader"
-description: Reader Bookmarks on an EventStream
+description: "Record how far a reader got, so it resumes there after a restart."
 library: eventstore
 kind: how-to
 order: 5
 ---
 
-## Stream Readers and Bookmarking
 
 This guide covers how to track event processing progress using bookmarks, enabling resumable and eventually consistent event processing.
 
-### Stream Readers and Bookmarking
+## Stream Readers and Bookmarking
 
 In event sourcing, it's crucial to persist the point up to which a stream has been processed by a reader. This enables:
 
@@ -33,7 +32,7 @@ Projector.from(stream).into(projection).build().run();
 
 Bookmarks enable this independence by marking the last successfully processed event — and, beside it, how far the reader has *read* the stream (see [Two Positions: Handled and Read](#two-positions-handled-and-read)).
 
-### Placing a Bookmark
+## Placing a Bookmark
 
 The `placeBookmark()` method registers the `EventReference` of the last processed event for a named reader:
 
@@ -67,7 +66,7 @@ stream.placeBookmark("my-reader", ref1, Tags.none());
 stream.placeBookmark("my-reader", ref2, Tags.none());
 ```
 
-#### The Reference Must Name a Stored Event
+### The Reference Must Name a Stored Event
 
 A bookmark is a position in *this* store's log, so the reference has to name an event this store actually holds. One it has never seen — in practice a reference carried over from a **different** store or prefix — is a caller error: `placeBookmark` throws an `EventStorageException`, nothing is written, and any bookmark the reader already had stays exactly as it was, reference and tags included.
 
@@ -79,7 +78,7 @@ stream.placeBookmark("my-reader", referenceFromSomewhereElse, Tags.none());
 
 The same holds for a bookmark's read position ([below](#two-positions-handled-and-read)). This is the contract on **every** backend — PostgreSQL enforces it with the `fk_bookmarks_event_id` and `fk_bookmarks_read_up_to_event_id` foreign keys, the in-memory backends check their own log — and the TCK pins it per backend. Without it, a miswired multi-store setup poisons a reader's cursor silently, and the reader then resumes from a position that means nothing in the store it is reading.
 
-#### A Bookmark Stores the Event Id, and Nothing Else About the Event
+### A Bookmark Stores the Event Id, and Nothing Else About the Event
 
 A bookmark records *which* event the reader reached, by id — and, when it has one, its [read position](#two-positions-handled-and-read), by id too. Its position and transaction — the coordinates cursor comparisons order by — are answered from the stored event itself whenever the bookmark is read: on PostgreSQL by joining the events row on its unique id, in memory by resolving the reference from the log.
 
@@ -88,7 +87,7 @@ So the reference you read back — and the one a bookmark notification carries, 
 - **A bookmark cannot carry a cursor that disagrees with the event it names.** Storing the caller's `(tx, position)` beside the id would let a bookmark pass validation with a stored id and a wrong cursor, since the check is on the id.
 - **A bookmarks table is valid in another store holding the same events.** An [import](/eventstore/how-to/import-and-migrate-events/) preserves event ids and reassigns both ordering columns, so bookmarks copied across by id resolve to the target's own coordinates as they stand.
 
-### Two Positions: Handled and Read
+## Two Positions: Handled and Read
 
 A bookmark holds two positions, because they answer two different questions:
 
@@ -127,7 +126,7 @@ A reader with such a bookmark **still resumes from the beginning**, exactly as o
 
 **It is held to the same rules as the reference**, independently: it must name an event this store holds (or the placement is rejected and the previous bookmark stays), only its event id is stored, and it reads back as the store's own coordinates for that event — as the two sections above describe. A storage does not judge whether `readUpTo` is at or after `reference`; that is the writer's to keep.
 
-### Retrieving a Bookmark
+## Retrieving a Bookmark
 
 There is one read of a reader's bookmark: `findBookmark(reader)`. It answers the whole bookmark — both positions, its tags, and when it was last placed — including the bookmark of a reader that has read the stream without handling anything yet, or `Optional.empty()` when the reader has none.
 
@@ -169,7 +168,7 @@ boolean seen = stream.findBookmark("order-dashboard")
 
 Comparing with the read position rather than the reference is what makes this work for an event the reader does not handle: its reference never reaches such an event, while its read position does.
 
-### Retrieving All Bookmarks
+## Retrieving All Bookmarks
 
 `getBookmarks()` returns every bookmark on the stream, each with the same metadata `findBookmark()` answers for one reader:
 
@@ -221,7 +220,7 @@ Lag is measured from `readUpToOrReference()`, never from `reference()`: a reader
 
 `updatedAt` is stamped at placement time, and `tags` are exactly the tags passed to `placeBookmark(...)` — which is what makes them worth populating with a hostname, an instance id or an application version. A reader that has stopped moving is much easier to chase down when its bookmark says which process last touched it.
 
-### Removing a Bookmark
+## Removing a Bookmark
 
 `removeBookmark(reader)` deletes a reader's bookmark and returns the handled reference it held, or `Optional.empty()` if there was none — or if it recorded a read position only, which it removes too:
 
@@ -237,7 +236,7 @@ stream.removeBookmark("customer-analytics");
 projector.run();                    // replays from the start
 ```
 
-### Typical Usage Scenario
+## Typical Usage Scenario
 
 A complete example showing bookmark retrieval, event processing with append listeners, and periodic bookmark updates:
 
@@ -293,8 +292,7 @@ The append listener ensures new events are processed without delay.
 The goal here was to show the basic setup, read further for ways to optimize this.
 {: .prompt-warning }
 
-
-### Typical Usage Scenario with Batching
+## Typical Usage Scenario with Batching
 
 A single reader instance works through an event stream, placing bookmarks as savepoints:
 
@@ -380,11 +378,10 @@ if (lastEventRef != null) {
 
 If processing fails mid-batch, idempotent handlers allow re-processing without side effects.
 
-
 > Idempotency can be as simple as storing the Event position (available in the EventReference) along with the read model, and to ignore handling of any events that carry a position that is not higher than the one already stored.
 {: .prompt-info }
 
-### Multiple Reader Instances
+## Multiple Reader Instances
 
 Event streams are typically processed **sequentially** because events in a stream have causal relationships and ordering requirements. Parallelizing their processing toward a useful result is not trivial.
 
@@ -419,7 +416,7 @@ These are the "readers" placing their bookmarks. They operate independently on t
 
 **Key Insight**: While a single reader must process events sequentially, many different readers can process the same stream concurrently, each maintaining their own bookmark.
 
-### Listening for Bookmark Updates - Monitoring Reader Progress
+## Listening for Bookmark Updates - Monitoring Reader Progress
 
 Register a listener to receive real-time notifications when bookmarks are updated:
 
