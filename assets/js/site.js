@@ -1,3 +1,10 @@
+// Remove any service worker the site's earlier theme left in this browser, so pages always come from the server.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (registrations) {
+    registrations.forEach(function (registration) { registration.unregister(); });
+  });
+}
+
 // Small enhancements on documentation pages: heading anchors, "On this page", copy buttons on code.
 (function () {
   var content = document.querySelector('.doc-content');
