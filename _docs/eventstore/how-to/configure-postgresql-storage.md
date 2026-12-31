@@ -24,7 +24,7 @@ To use PostgreSQL as your event storage backend, add the following dependencies 
     <dependency>
         <groupId>org.postgresql</groupId>
         <artifactId>postgresql</artifactId>
-        <version>42.7.13</version>
+        <version>42.7.15</version>
     </dependency>
 </dependencies>
 ```
@@ -81,7 +81,7 @@ Applications that may connect to 16 or 17 must declare it explicitly, with a ver
 <dependency>
     <groupId>com.github.f4b6a3</groupId>
     <artifactId>uuid-creator</artifactId>
-    <version>6.1.1</version>
+    <version>6.1.3</version>
 </dependency>
 ```
 

@@ -13,7 +13,7 @@ related:
 
 A bounded context reports what happens inside it as `BoundedContextEvent`s to the listener registered with
 `builder.listener(...)`, and takes operator instructions as `ManagementInstruction`s from the stream
-registered with `builder.management(...)`. This page lists both, as of eventmodeling 0.13.0. The events are
+registered with `builder.management(...)`. This page lists both, as of eventmodeling 0.15.0. The events are
 records nested in `org.sliceworkz.eventmodeling.boundedcontext.BoundedContextEvent`; the instructions are
 records nested in `org.sliceworkz.eventmodeling.management.ManagementInstruction`.
 
@@ -49,7 +49,7 @@ With no listener registered, no event is produced. Every event the context emits
 
 | Event | Fields | Emitted |
 |---|---|---|
-| `BoundedContextStarting` | `boundedContext`, `logical`, `physical`, `process`, `Set<FeatureSlice> enabledFeatures`, `Set<FeatureSlice> disabledFeatures`, `Set<Aspect> aspects`, `List<BusinessRule> businessRules`, `List<PortBinding> ports`, `ShreddableValueSettings shreddableValues`, `String applicationVersion` | When `start()` begins, before any slice is started. Announces the deployed and undeployed slices, the aspects this instance runs, the declared rulebook, every port binding, the shredding setting and the application version (`null` when not set). |
+| `BoundedContextStarting` | `boundedContext`, `logical`, `physical`, `process`, `Set<FeatureSlice> enabledFeatures`, `Set<FeatureSlice> disabledFeatures`, `Set<Aspect> aspects`, `List<BusinessRule> businessRules`, `List<PortBinding> ports`, `ShreddableValueSettings shreddableValues`, `String applicationVersion`, `List<BusinessCapability> businessCapabilities` | When `start()` begins, before any slice is started. Announces the deployed and undeployed slices, the aspects this instance runs, the declared rulebook, every port binding, the shredding setting, the application version (`null` when not set) and what the slices offer outside the application. |
 | `BoundedContextStarted` | `boundedContext`, `logical`, `physical`, `process`, `long startupDurationMicros` | When the start is over: processors running and in-memory read models projected, or their wait timed out. Not emitted for a start cut short by `stop()` or `terminate()`. |
 | `BoundedContextStopping` | `boundedContext`, `logical`, `physical`, `process`, `boolean restartable` | When `stop()` (`restartable = true`) or `terminate()` (`false`) begins. |
 | `BoundedContextStopped` | `boundedContext`, `logical`, `physical`, `process`, `boolean restartable` | When the modules and processor threads have stopped. |
@@ -60,7 +60,7 @@ With no listener registered, no event is produced. Every event the context emits
 |---|---|---|
 | `CommandExecuted` | `boundedContext`, `command`, `List<EventReference> raisedEvents`, `Metrics metrics`, `slice` | After a command's events were appended. |
 | `CommandFailedOnOptimisticLocking` | `boundedContext`, `command`, `EventReference expectedLastEvent`, `metrics`, `slice` | After an append conflicted: a matching event was appended after the command's boundary. One per conflicted attempt of a retrying execution. |
-| `CommandRejected` | `boundedContext`, `command`, `String reason`, `metrics`, `slice`, `List<RuleJudgement> ruleJudgements` | After the command threw a `BusinessException`, a `RuleViolationException` included. `ruleJudgements` is empty for a `BusinessException` the command threw itself. Nothing was stored. |
+| `CommandRejected` | `boundedContext`, `command`, `String reason`, `metrics`, `slice`, `List<RuleJudgement> ruleJudgements`, `BusinessMessage businessMessage` | After the command threw a `BusinessException`, a `RuleViolationException` included. `ruleJudgements` is empty for a `BusinessException` the command threw itself. `businessMessage` is the reason as a front end words it, `null` for plain text and for a rejection on the rules, whose judgements carry their own. Personal data in a message is left out. Nothing was stored. |
 | `CommandFailed` | `boundedContext`, `command`, `Failure failure`, `metrics`, `slice` | After the command threw anything else, including a `BusinessException` thrown from inside a decision model. |
 | `DecisionModelProjected` | `boundedContext`, `String decisionModel`, `metrics`, `slice` | For each decision model of a command, before its `CommandExecuted`. |
 | `LiveModelProjected` | `boundedContext`, `String readModel`, `metrics`, `EventReference seededAt`, `slice`, `stream` | After a live read model was projected for a read. `seededAt` is where the projection started (a seed's base or a snapshot), `null` for a full replay. |

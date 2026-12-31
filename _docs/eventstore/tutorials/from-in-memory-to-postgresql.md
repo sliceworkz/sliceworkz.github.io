@@ -62,7 +62,7 @@ If you started PostgreSQL 16 or 17 instead of 18, add the UUIDv7 generator as we
 <dependency>
     <groupId>com.github.f4b6a3</groupId>
     <artifactId>uuid-creator</artifactId>
-    <version>6.1.1</version>
+    <version>6.1.3</version>
 </dependency>
 ```
 

@@ -85,7 +85,7 @@ For production use with PostgreSQL, you can replace the inmemory-storage with th
 <dependency>
     <groupId>org.postgresql</groupId>
     <artifactId>postgresql</artifactId>
-    <version>42.7.13</version>
+    <version>42.7.15</version>
 </dependency>
 ...
 ```

@@ -3,7 +3,7 @@ title: "Translate, publish and dispatch"
 description: "How events cross the edge of a bounded context — translators bring external events in, publishers map recorded facts into the published language, dispatchers send them out."
 library: eventmodeling
 kind: how-to
-order: 8
+order: 9
 ---
 
 A bounded context runs on three streams, one per kind of event it declares — `BoundedContext<D, I, O>`:
@@ -138,6 +138,8 @@ Translators are registered on `builder.inbound()`, beside the inbound legacy eve
 ### The flow continues
 
 Every event carries an `x-correlation-id` naming its flow. A translator continues the flow of what it translates: the domain events it raises carry the inbound event's correlation id (an inbound event without one starts a flow of its own), and on the `translate` path the tracing the caller has bound with `TracingScope`. So "everything that came of this salary payment" is a tag query. See [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/).
+
+A translator's tracing is bound while `translate` runs, and a dispatcher's while `when` runs, so a port either of them calls stays in the flow too: a command its adapter executes on another bounded context carries the same correlation id, with the translator or dispatcher as actor.
 
 ## Publishers: telling the world what was decided
 

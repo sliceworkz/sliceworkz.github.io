@@ -157,6 +157,10 @@ declare that table in `createTables()`. The projector also runs `ensureTables()`
 asked where to resume, because the framework may ask before the slice has called it — so the tables are
 there whenever the projector starts, restarts or is promoted.
 
+Instances that start together on a new database may all create the tables: `ensureTables()` runs a statement
+again when another instance made the same object at that moment, and then finds it there. Write every statement
+in `createTables()` with `IF NOT EXISTS`, so that running it twice is harmless.
+
 ## Progress Lives Next to the State
 
 This is the whole design. A read model writes rows in its own database, while the framework bookmarks

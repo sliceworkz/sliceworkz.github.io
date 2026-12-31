@@ -18,7 +18,7 @@ stopped. You keep the banking context you built there (`BankingDomain`, `Banking
 - an **automation**: every account that is opened gets a welcome bonus of 25.00, granted by the system
   itself, in the background.
 
-At the end you run the application and see both at work. The tutorial uses version **0.13.0**, built on
+At the end you run the application and see both at work. The tutorial uses version **0.15.0**, built on
 Eventstore 0.16.0. Nothing new is needed in the `pom.xml`.
 
 ## What you will build

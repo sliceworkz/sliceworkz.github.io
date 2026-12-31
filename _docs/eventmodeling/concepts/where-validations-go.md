@@ -159,6 +159,17 @@ rejections.
 > reported as `CommandFailed`, with a stack trace, because the kernel cannot tell it from one.
 {: .prompt-warning }
 
+**Say why in a form a front end can word.** A rejection is shown to a person, in their own language. Text written
+in the command is text in one language. A `BusinessMessage` is a code, typed arguments and an English fallback:
+
+```java
+BusinessException.when(account.isClosed(), BusinessMessage.of("account-closed", "Account {account} is closed")
+    .text("account", accountId.value()));
+```
+
+`BusinessException.whenMissing(value, "field")` is the one message for every input left out. See
+[Word messages in the reader's language](/eventmodeling/how-to/word-messages-in-the-readers-language/).
+
 **A rule that needs no history needs no decision model.** `noDecisionModels()` is the declaration that
 this command's append needs no guard, and hands the command its `CommandResult`.
 
@@ -240,7 +251,7 @@ inverts: **what has arrived can only be accepted; what you do about it is where 
 - **An automation classifies the failure of its effect in `onFailure`.** The external call it makes can
   fail in ways only the automation can judge, and `AutomationFailureAction` is that judgement: retry the
   item, let independent work overtake it, or stop for a human. The payments example's
-  [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java)
+  [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java)
   maps each failure to an action *and* an event. See [Automations and Policies](/eventmodeling/how-to/automate-with-todo-lists-and-policies/).
 - **A policy validates nothing, and says up front what its command's "no" means.** It maps a domain event
   onto a command, and the command validates as it would for a user. Whether a rejection is an answer
@@ -334,7 +345,8 @@ void theClaimIsOnTheEvent ( ) {
 ```
 
 - `businessError(message)` asserts the rejection is a `BusinessException`, so a rule thrown as the wrong
-  type fails the test. `error(Class, message)` asserts any other type.
+  type fails the test. `businessError(BusinessMessage)` asserts the code and the arguments too, and
+  `error(Class, message)` any other type.
 - `.event(expected, tags)` pins that the claim tag really is on the raised event; `.noEvents()` proves a
   rejection stored nothing.
 - For business rules with an enforcement level, `as(actor)`, `whenEvaluated(...)` and

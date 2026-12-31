@@ -16,7 +16,7 @@ published `CommandTest` base, and the `CustomerAccountsReadModel` with `LiveMode
 bounded context from the in-memory store onto PostgreSQL, see that its history survives a restart, and
 run the same tests against both storages.
 
-It uses version **0.13.0**, built on Eventstore 0.16.0. You need what the earlier tutorials needed, plus
+It uses version **0.15.0**, built on Eventstore 0.16.0. You need what the earlier tutorials needed, plus
 **Docker** for the database.
 
 ## Step 1: Test the command

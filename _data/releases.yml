@@ -18,18 +18,19 @@ eventstore:
     status: end-of-life
 
 eventmodeling:
-  - version: 0.13.0
-    date: 2026-12-13
+  - version: 0.15.0
+    date: 2026-12-28
     status: latest
     eventstore: 0.16.0
     summary: >-
-      An automation can be partitioned over several processors, a bounded context announces its personal data
-      settings when it starts, and a lease is renewed in the round that wins it on a late answer.
-  - version: 0.12.0
-    date: 2026-12-04
+      A slice declares what it offers to people, integrations and AI agents, every event says where its flow came in
+      and which key was used, and a stopped bounded context can be started again.
+  - version: 0.14.0
+    date: 2026-12-24
     status: supported
-    eventstore: 0.15.0
+    eventstore: 0.16.0
     summary: >-
-      A bounded context renews all its leases in one round, so every lease it holds is renewed in time.
-  - version: 0.11 and older
+      Business messages that a front end words in the reader's language, flows that an observer can follow from
+      start to end, and an observer that is told what a command decided on.
+  - version: 0.13 and older
     status: end-of-life

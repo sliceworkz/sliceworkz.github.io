@@ -22,7 +22,7 @@ module. For Eventmodeling:
 ```bash
 git clone https://github.com/sliceworkz/eventmodeling.git
 cd eventmodeling
-git checkout v0.13.0
+git checkout v0.15.0
 mvn install -DskipTests
 cd sliceworkz-eventmodeling-examples
 mvn compile exec:java -Dexec.mainClass="org.sliceworkz.eventmodeling.examples.banking.BankingExample"
@@ -35,7 +35,7 @@ PostgreSQL database and says so.
 
 ## Eventmodeling examples
 
-In [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples),
+In [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples),
 package `org.sliceworkz.eventmodeling.examples`. They are built on two domains: banking and payments.
 
 | Main class | What it shows |

@@ -14,7 +14,7 @@ Contributions to Eventstore and Eventmodeling are welcome: bug reports, document
 code. This page summarises what each repository's `CONTRIBUTING.md` asks, and how to build and test the
 libraries locally. The rules are the same in both repositories:
 [CONTRIBUTING.md for Eventstore](https://github.com/sliceworkz/eventstore/blob/v0.16.0/CONTRIBUTING.md),
-[for Eventmodeling](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/CONTRIBUTING.md).
+[for Eventmodeling](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/CONTRIBUTING.md).
 
 ## Report an issue
 

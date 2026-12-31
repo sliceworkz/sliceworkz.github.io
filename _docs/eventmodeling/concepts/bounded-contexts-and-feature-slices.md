@@ -8,7 +8,7 @@ order: 1
 
 An application on the Sliceworkz EventModeling framework is a set of **bounded contexts**, and each bounded context is a set of **feature slices**: one vertical slice per command, read model, automation or translation of your event model. This guide covers how you declare a context, how slices are discovered and what they register, how one context is split over several processes, what `build()` refuses and why, and how a context is shut down.
 
-The examples use the banking domain from the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/). The reference code in the repository is the [banking example](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking).
+The examples use the banking domain from the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/). The reference code in the repository is the [banking example](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking).
 
 ## The Bounded Context Interface
 
@@ -161,6 +161,8 @@ The two kinds of hook do different work:
 
 All eight hooks have empty default implementations; a slice overrides the ones it uses.
 
+**The `start...` hooks run once per context, at its first start.** What they wire (routes, schedulers, subscriptions) cannot be taken back, so it outlives a `stop()`, and a second `start()` does not run the hooks again. An endpoint therefore keeps answering and a scheduler keeps running while the context is stopped. Where that is not wanted, have it ask `state()` first.
+
 The four aspects exist so that one slice can run in several places. The read model that answers a query, the projector keeping a shared SQL read model up to date, and the automation driving work forward need not live in the same process. A slice can register its SQL projector from `configureProjection` and the query object reading the same tables from `configureQuery`:
 
 ```java
@@ -214,6 +216,10 @@ public class OpenAccountFeatureSlice implements Slice<Banking> {
     }
 }
 ```
+
+### What a Slice Offers Outside
+
+A slice says itself whether a program or an AI agent outside the application may use it, with `builder.capability()` in the hook of the aspect that serves it. A slice that says nothing is offered to nobody. The framework records and checks the declaration; opening an API or an MCP server is up to the application. See [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/).
 
 ### A Slice's Type Is Derived, Never Declared
 
@@ -315,7 +321,7 @@ A slice that the filter leaves out is still instantiated and reported as *undepl
 
 ## What `build()` Refuses
 
-`build()` constructs everything and starts nothing. Once the feature slices have registered their components, and before it constructs a single processor, it checks the registrations — all of them, the slices' included — and fails with an `IllegalArgumentException` that names **every** offender at once. The component names (the last two rows) are checked as each kind of processor is constructed. Each check catches a mistake that would otherwise fail silently: no exception, no log line, just a read model that stays empty or a processor that replays history on every start.
+`build()` constructs everything and starts nothing. Once the feature slices have registered their components, and before it constructs a single processor, it checks the registrations — all of them, the slices' included — and fails with an `IllegalArgumentException` that names **every** offender at once. The component names (the anonymous class and the duplicate name) are checked as each kind of processor is constructed. Each check catches a mistake that would otherwise fail silently: no exception, no log line, just a read model that stays empty or a processor that replays history on every start.
 
 | Mistake | Message (abridged) | What would happen otherwise |
 |---|---|---|
@@ -327,13 +333,14 @@ A slice that the filter leaves out is still instantiated and reported as *undepl
 | A publisher or a policy registered from a hook other than `configureAutomation` | `... registered outside the automation aspect: ...` | It runs on the wrong instances |
 | A policy without its two choices (`fromNowOn()`/`fromTheBeginning()`, `stallOnRejection()`/`skipRejections()`) | `policy registered without saying where it starts and what a rejection does: ...` | A default would decide something about your domain silently |
 | A read model, automation, policy, translator, publisher or dispatcher that is an anonymous class or lambda | `readmodel ...$1 must be a named class: its name identifies it and keys the bookmark recording its progress...` | A fresh bookmark on every start: the whole stream handled again at every boot |
+| A slice that calls `capability()` and offers nothing, shares its package with another slice, or has another slice's capability id | `business capabilities cannot be offered as declared: ...` | A slice nobody meant to offer would be open too |
 | Two components of one kind with the same name | `duplicate readmodel name 'Overview' - bookmarks would collide` | Both advance one bookmark past events the other never saw |
 
 Registering a read model class and then calling `.eventuallyConsistent()` on it, or an instance with `.live()`, fails at the call itself: a class can only be projected live, per read, and an instance only in the background.
 
 ### Component Names Are Bookmark Keys
 
-The last two rows deserve a word. A read model, automation, policy, translator, publisher or dispatcher is identified by a name — the class's simple name, or whatever `readmodelName()` (read models) or `policyName()` (policies) returns — and that name keys the [bookmark](/eventstore/how-to/bookmark-a-reader/) recording how far the component has processed the stream. Two properties follow, and `build()` enforces both:
+Component names deserve a word. A read model, automation, policy, translator, publisher or dispatcher is identified by a name — the class's simple name, or whatever `readmodelName()` (read models) or `policyName()` (policies) returns — and that name keys the [bookmark](/eventstore/how-to/bookmark-a-reader/) recording how far the component has processed the stream. Two properties follow, and `build()` enforces both:
 
 - **Unique within its kind.** Two components sharing a name share one bookmark.
 - **Stable across restarts.** An anonymous class has no name of its own; a lambda or a generated proxy gets one that changes per JVM run. Either way the bookmark is new at every start, and the whole history is handled again. For a dispatcher, that is publishing everything to an external system again on every restart.
@@ -349,7 +356,7 @@ When `build()` throws, you get no context back, so you could not release what it
 `build()` assembles. It registers the components, opens the context's streams and constructs the processors in a stopped state; no processor thread exists yet. `start()` runs:
 
 1. It announces the context with a `BoundedContextStarting` event, carrying the deployed and undeployed slices, the aspects this instance runs, the rulebook and the port bindings.
-2. It calls each deployed slice's `start...` hooks for the aspects this instance runs.
+2. At the first start, it calls each deployed slice's `start...` hooks for the aspects this instance runs.
 3. It runs one leader election round, then starts the processors.
 4. It **waits until every `EPHEMERAL` read model has been projected completely**, so an in-memory read model is usable as soon as `start()` returns. Durable read models catch up in the background from their bookmarks. The wait has a safety timeout of five minutes (`-Dsliceworkz.eventmodeling.readmodel.ephemeral.projection.timeout.ms=...`), after which startup continues with a warning.
 5. It reports `BoundedContextStarted`, with the startup duration.
@@ -374,7 +381,7 @@ The future completes once the context is `RUNNING`, or once a `stop()` or `termi
 
 | Call | What it does | Can it start again? |
 |---|---|---|
-| `stop()` | Stops the processors and hands back the leases this instance holds, so another instance takes over. Reported as `BoundedContextStopping`/`BoundedContextStopped` with `restartable = true` | Yes, `start()` again |
+| `stop()` | Stops the processors and hands back the leases this instance holds, so another instance takes over. Reported as `BoundedContextStopping`/`BoundedContextStopped` with `restartable = true`. What the slices' `start...` hooks wired keeps running | Yes, `start()` again |
 | `terminate()` | Stops everything, drains the processor threads, releases the leases and **closes the `EventStore` the context built**. Reported with `restartable = false` | No: `start()` on a terminated context throws `IllegalStateException` |
 
 Ownership decides who closes what:
@@ -424,7 +431,7 @@ A hand-rolled subscription on a raw stream gives all of that up: it misses whate
 
 - Declare a context as an interface extending `BoundedContext<D,I,O>` over three sealed event roots, and build it with `BoundedContext.newBuilder(...)`: `name`, `eventStorage` and `instance` are required.
 - A feature slice is `@FeatureSlice(chapter = ...)` on a class implementing `Slice<C>`. Its name, context and type are read off the code.
-- `configure...` hooks register components during `build()`; `start...` hooks wire endpoints during `start()`. One pair per aspect: command, query, automation, projection.
+- `configure...` hooks register components during `build()`; `start...` hooks wire endpoints during the first `start()`. One pair per aspect: command, query, automation, projection.
 - Translators are registered on `builder.inbound()`, publishers and dispatchers on `builder.outbound()`.
 - Publishers and policies go in `configureAutomation`, and an automation's todo list is registered next to it.
 - `features()` selects slices with `filter(...)` and aspects with `disableX()`, which is how one context is split over front and batch processes.

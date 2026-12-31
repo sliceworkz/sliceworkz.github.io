@@ -3,7 +3,7 @@ title: "Observe a bounded context"
 description: "What a bounded context reports about itself — lifecycle and outcome events for a monitoring stream, scoped observations for metrics and tracing, and correlation ids that follow one flow across every step."
 library: eventmodeling
 kind: how-to
-order: 11
+order: 13
 ---
 
 A bounded context in production has to answer three questions from the outside: *what happened* (which commands ran, which were rejected, which read model stopped), *how long did it take*, and *what belongs together* (everything one request caused, across commands, automations and contexts). The framework answers each through its own seam, and names no metrics or tracing library in any of them:
@@ -64,11 +64,11 @@ The corollary: **nothing replays what a failing listener missed**. The event is 
 
 | event | when |
 |---|---|
-| `BoundedContextStarting` | `start()` begins: the instance (logical, physical, process), the deployed and undeployed feature slices with their members, the aspects this instance runs, the declared rulebook, every port binding with the slices that asked for it, how `Shreddable` values are written, and the application's version when it was given |
+| `BoundedContextStarting` | `start()` begins: the instance (logical, physical, process), the deployed and undeployed feature slices with their members, the aspects this instance runs, the declared rulebook, every port binding with the slices that asked for it, how `Shreddable` values are written, the application's version when it was given, and what the slices offer outside the application |
 | `BoundedContextStarted` | the context is usable; `startupDurationMicros` is the time spent in `start()` |
 | `BoundedContextStopping` / `BoundedContextStopped` | `stop()` or `terminate()`, before and after. `restartable` tells them apart: `true` for `stop()` — in code, or by an operator's `StopBoundedContext` — where the process lives on and a `BoundedContextStarting` may follow; `false` for `terminate()`, nothing of this context runs here again. |
 
-`BoundedContextStarting` is the inventory: it is the one place a dashboard learns what a deployment *carries* before any of it has done anything — a read model nothing has updated yet, a business rule never violated, a port never called. Two more things it announces are settings of the deployment rather than of its slices:
+`BoundedContextStarting` is the inventory: it is the one place a dashboard learns what a deployment *carries* before any of it has done anything — a read model nothing has updated yet, a business rule never violated, a port never called, a slice [offered outside](/eventmodeling/how-to/offer-a-slice-outside/) (`businessCapabilities`). Two more things it announces are settings of the deployment rather than of its slices:
 
 - **`shreddableValues`** — whether this instance's store seals personal data at all (a codec given to the context or carried by the storage), and where it keeps the ciphertext: `EMBEDDED` or `DETACHED`, see [Personal Data and Erasure](/eventmodeling/how-to/erase-a-persons-data/). A reader learns the setting from the deployment itself, never from a storage it built over the same database with settings of its own.
 - **`applicationVersion`** — the version of the application the context runs in, when the builder was given one with `.applicationVersion(version)`. The framework cannot find it out: a context's classes sit in a jar of their own, whose version need not be the application's. So a context given none announces `null`, and a dashboard can tell which build each instance runs only for contexts that say it.
@@ -92,7 +92,7 @@ A member also says what it **reads**: the stored names of the event types it is 
 | event | when |
 |---|---|
 | `CommandExecuted` | a command ran and its events are durable; carries their references |
-| `CommandRejected` | a `BusinessException` (a business rule saying no): carries the reason and, for a rejection on the rules, the rule judgements — no stack trace |
+| `CommandRejected` | a `BusinessException` (a business rule saying no): carries the reason and, for a rejection on the rules, the rule judgements — no stack trace, and no personal data |
 | `CommandFailedOnOptimisticLocking` | the consistency boundary moved: a DCB conflict, the routine outcome under contention |
 | `CommandFailed` | anything else, with the whole `Failure` (type, message, stack trace) |
 | `DecisionModelProjected`, `LiveModelProjected`, `AggregateLoaded` | a model was projected for a command or a read |
@@ -158,7 +158,7 @@ CommandExecuted[boundedContext=banking, command=RegisterCustomer, raisedEvents=[
   metrics=Metrics[durationMicros=76449, queriesDone=0, eventsStreamed=0, eventsHandled=0, until=null],
   slice=FeatureSlice[name=RegisterCustomer, type=STATE_CHANGE, context=Banking, chapter=Customers, members=[...]]]
 Tags[x-instance-logical:banking-app, x-instance-physical:default, x-instance-process:vm-10682-...,
-  x-actor:alice@bank, x-channel:api, x-command:RegisterCustomer, x-correlation-id:req-42]
+  x-actor:user-7f3c, x-channel:api, x-command:RegisterCustomer, x-correlation-id:req-42]
 ```
 
 The value records nested in these events ignore properties they do not know, so a reader on an older version keeps reading a monitoring stream written by a newer one.
@@ -220,6 +220,7 @@ A listener tells you what happened, after the fact. A metrics or tracing binding
 ```java
 public interface BoundedContextObserver {
     <O extends Outcome> Observation.Scope<O> start ( Observation<O> observation );
+    default boolean follows ( Tracing tracing, String boundedContext, Class<?> component ) { return false; }
     default void listenerFailed ( String boundedContext, BoundedContextEvent event, Exception failure ) { }
 }
 ```
@@ -244,10 +245,11 @@ Because all three happen on one thread, an observer can make a span current in `
 | `Translation`, `TranslatorInvocation` | `Translated`, `Done` |
 | `ReadModelBatch`, and a `ReadModelUpdate` per event inside it | `Projected` or `Cancelled`; `Done` |
 | `LiveModelRead` | `LiveModelProjected` |
+| `RegisteredRead` — an eventually consistent read model handed out by its class | `HandedOut` (the last event its state reflects, when it says) |
 | `CachedRead` — a read of a caching read model, on the reader's thread | `CacheHit`, `CacheLoaded` (events read and folded, caught up, held) or `CacheLoadShared` |
 | `AggregateLoad`, `AggregateAppend` | `AggregateLoaded`; `Appended` or `Conflicted` |
 | `SnapshotLoad`, `SnapshotSave` | `SnapshotFound` or `SnapshotMissed` (with the reason); `Done` |
-| `AutomationRun` | `AutomationRan` (items streamed, handled, failed) |
+| `AutomationRun`, and an `AutomationItem` per to-do item inside it | `AutomationRan` (items streamed, handled, failed); `Done` |
 | `PolicyReaction` | `Reacted`, `Ignored`, `AlreadyReacted`, `ReactionRejected` or `ReactionSkipped` |
 | `Publication` | `Published` or `AlreadyPublished` |
 | `Dispatch` | `Done` |
@@ -255,7 +257,22 @@ Because all three happen on one thread, an observer can make a span current in `
 
 **A completion is an answer, not only a success.** A DCB conflict and a business rejection complete — with `Conflicted` and `Rejected` — because they are answers the caller acts on. `failed` is kept for an operation that could not answer: a bug, a storage error, a poison event. It is the same split `CommandRejected` and `CommandFailed` make on the listener. Since `Observation` and `Outcome` are sealed, an observer switching with a `default` branch keeps compiling as operations are added.
 
-Where an operation runs per stored event on a processor's thread (`ReadModelUpdate`, `Dispatch`, `Publication`, `PolicyReaction`), the observation carries the `Event`, and `Tracing.readFrom(event)` gives its flow. Where it runs for a caller, it carries the caller's `Tracing`.
+Where an operation runs per stored event on a processor's thread (`ReadModelUpdate`, `Dispatch`, `Publication`, `PolicyReaction`), the observation carries the `Event`. The last three also carry the `Tracing` they run under; for a `ReadModelUpdate`, `Tracing.readFrom(event)` gives the flow. Where it runs for a caller, it carries the caller's `Tracing`.
+
+### What a command decided on
+
+How a command ended is its outcome. What it decided *on* is told separately, to the scope of a `CommandExecution` or `CommandEvaluation`, once, right before it completes or fails: `Scope.decided(Decision)`, a method with an empty default. It is told whatever the outcome, so a rejection or a conflict can be explained as well as a success.
+
+| `Decision` | |
+|---|---|
+| `decisionModels()` | each decision model, in the order read: its class, the time its reads took, events streamed and handled |
+| `boundary()` | the `EventFilter` the append was checked against |
+| `head()` | the event the decision was pinned at; empty for an empty stream and for a command without decision models |
+| `idempotencyKey()` | the key the execution was made under, if any |
+| `raised()` | the events raised, with their type and tags, and their reference when they were stored |
+| `violatedRules()` | the judgements of the rules it violated, whether or not they stopped it |
+
+It carries no event payload, and its messages carry no personal data.
 
 ### Binding Micrometer
 
@@ -362,16 +379,22 @@ Every event a bounded context appends — domain, inbound, outbound and the moni
 | tag | from |
 |---|---|
 | `x-instance-logical`, `x-instance-physical`, `x-instance-process` | the instance the context runs as |
-| `x-actor` | who: a user, an agent's owner, an automation's name, `system` |
+| `x-actor` | who: the anonymous id of a user or an agent's owner, an automation's name, `system` |
 | `x-channel` | through what: `api`, `batch-import`, `automation`, ... |
 | `x-command` | the command that raised it |
 | `x-agent-id`, `x-agent-name` | an agent acting on someone's behalf |
 | `x-correlation-id` | the flow it belongs to |
 | `x-caused-by` | the event a policy reacted to |
+| `x-entered-through` | the application the flow came in through: `UI/back-office`, `API/account-data/v1`, `MCP/service-desk` |
+| `x-key-id`, `x-caller` | the id of the key a call was made with, and what kind of caller used it |
+| `x-sampled` | the flow is being followed; a tag without a value |
+
+> **The actor is an anonymous id, never a name or an email address.** These tags are stored in the clear and survive every erasure of personal data. Bind the id your application minted for the user, and look the name up when you show it.
+{: .prompt-warning }
 
 `Tracing` is the record behind these tags, and `Tracing.readFrom(event)` reads it back off a stored event. Tag matching is containment, so the extra tags change no query and no consistency boundary.
 
-Build a tracing with a factory, which mints a fresh correlation id, and refine it with the copying methods: `correlationId(id)`, `actor(...)`, `channel(...)` and `agent(id, name)` return a copy with one field changed. Only the factories (`init`, `actorAndChannel`, `automation`, `kernel`) mint a correlation id; copying a tracing or reading one back from an event reproduces the id exactly, so a flow is never silently split.
+Build a tracing with a factory, which mints a fresh correlation id, and refine it with the copying methods: `correlationId(id)`, `actor(...)`, `channel(...)`, `agent(id, name)`, `through(entry)`, `key(keyId, caller)` and `sampled(true)` return a changed copy. Only the factories (`init`, `actorAndChannel`, `automation`, `kernel`) mint a correlation id; copying a tracing or reading one back from an event reproduces the id exactly, so a flow is never silently split.
 
 ### Saying who a call is for: `TracingScope`
 
@@ -379,7 +402,7 @@ No capability takes a tracing as an argument. A caller says who it acts for by *
 
 ```java
 try ( TracingScope scope = TracingScope.bind(
-        Tracing.actorAndChannel("alice@bank", "api").correlationId("req-42")) ) {
+        Tracing.actorAndChannel("user-7f3c", "api").correlationId("req-42")) ) {
     app.execute(new RegisterCustomerCommand(alice, "Alice Martin", new Address("Main Street 1", "Ghent")));
     app.execute(new OpenAccountCommand(alice));
 }
@@ -387,18 +410,35 @@ try ( TracingScope scope = TracingScope.bind(
 
 While it is bound, every capability called on that thread uses it — `execute`, `read`, `evaluate`, `aggregate`, `event`, and `incoming`/`translate` on `context.inbound()` — and so does a call through a monitored port that has no component tracing of its own (a REST endpoint's membership check). With nothing bound, a call gets a tracing minted for it, so every flow has an id from its first event. Take the correlation id from an incoming header where the caller sends one, and echo it in the response.
 
+While a tracing is bound, its correlation id is in the logging context (SLF4J's `MDC`) under `correlationId` (`TracingScope.MDC_CORRELATION_ID`). Name it in your log pattern, and every line written while the flow was at work carries its id:
+
+```xml
+<pattern>%d %-5level [%X{correlationId:-}] %logger{36} - %msg%n</pattern>
+```
+
 Where there is no statement to put a `try` around — a tracing for one call in the middle of an expression — `TracingScope.call(tracing, () -> ...)` and `TracingScope.run(tracing, () -> ...)` bind it for that work and restore what was bound before, also when the work throws:
 
 ```java
-AccountId opened = TracingScope.call(Tracing.actorAndChannel("bob@bank", "batch-import"),
+AccountId opened = TracingScope.call(Tracing.actorAndChannel("user-2b9e", "batch-import"),
         () -> app.execute(new OpenAccountCommand(CUSTOMER.newId())).response());
 ```
 
-A scope belongs to its thread: `close()` restores what was bound before (scopes nest), is idempotent, and does nothing on another thread. Nothing is inherited by other threads — processor threads carry the tracing of the events they handle instead, and a component's own context (an automation's, a translator's, a policy's) binds the tracing of what it handles around every call it forwards.
+A scope belongs to its thread: `close()` restores what was bound before (scopes nest), is idempotent, and does nothing on another thread. Nothing is inherited by other threads — processor threads carry the tracing of the events they handle instead. An automation's `handle` and `onFailure`, a translator's `translate` and a dispatcher's `when` run with that tracing bound, so what they call themselves is in the flow too: a command that a port's adapter executes on another bounded context, a log line.
+
+### Where a flow came in
+
+An `Entry` names the application a call comes in through, and the kind of way in: `Entry.ui("back-office")`, `Entry.api("account-data/v1")` or `Entry.mcp("service-desk")`. Bind it at the edge with `through(...)`, which also makes that kind (`UI`, `API`, `MCP`) the call's channel:
+
+```java
+Tracing request = Tracing.actorAndChannel(userId, null).through(Entry.ui("back-office"));
+TracingScope.run(request, () -> app.execute(command));
+```
+
+Every later step of the flow keeps `x-entered-through` and has a channel of its own: an automation's event says `x-channel:automation` and `x-entered-through:UI/back-office`. So "what came in through this API, and what came of it" is one tag query: `EventFilter.forTags(Tracing.TAG_ENTERED_THROUGH, "API/account-data/v1")`. The key of a call (`x-key-id`, `x-caller`) belongs to that call alone and is not carried further; see [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/).
 
 ### Across processors
 
-The flow continues by itself through most hops:
+The flow continues by itself through most hops, with its correlation id, where it came in, and whether it is being followed:
 
 - **Translators** continue the flow of the inbound event they translate (a fresh id when it carries none).
 - **Publishers** carry the source event's correlation id onto the outbound events, and tag them `x-published-from:<event id>`.
@@ -433,7 +473,29 @@ public Optional<EventReference> handle ( CustomerToWelcome item, AutomationConte
 }
 ```
 
-An item that does not implement it keeps the batch's own tracing, whose correlation id names the automation run.
+An item that does not implement it keeps the batch's own tracing, whose correlation id names the automation run. `CorrelatedTodoItem` also has `enteredThrough()` and `sampled()`, empty by default: carry those on the item too when you use them.
+
+A component of your own that reacts to an event outside these hops puts its tracing in the event's flow with `tracing.inFlowOf(event)`.
+
+### Following one flow in detail
+
+Tracing every request in detail is expensive, and nobody reads it. `sampled` marks the flows somebody does want in detail. The framework only carries the mark, as it carries the correlation id, onto everything the flow raises (`x-sampled`) and every step that reacts to it, on another thread or another instance. No behaviour depends on it, and a flow nobody follows stores nothing more.
+
+There are two ways to start following:
+
+- **At the edge**, when the request says enough: bind `tracing.sampled(true)`.
+- **In the observer**, for what an edge cannot know: which command a request ends in, or work no request set off. Answer `follows(...)`:
+
+```java
+@Override
+public boolean follows ( Tracing tracing, String boundedContext, Class<?> component ) {
+    return watched.contains(component);        // a Set<Class<?>> held in memory
+}
+```
+
+It is asked before a command, an evaluation or a read of a flow not followed yet, and before an automation's item, a translation, a policy's reaction, a publication and a dispatch, each with the component's class. It runs on the thread doing the work, so answer from memory. What the caller did before is not marked in hindsight.
+
+An observer then keeps detail for the observations whose tracing is `sampled()`, and ignores the rest.
 
 ### Reading a whole flow
 
@@ -449,9 +511,9 @@ List<Event<String>> flow = everything.query(EventFilter.forTags(Tracing.TAG_CORR
 For the request above, that returned the two events the request appended and the one the automation raised for it:
 
 ```text
-CustomerRegistered  x-actor:alice@bank                 x-channel:api         x-correlation-id:req-42
+CustomerRegistered  x-actor:user-7f3c                  x-channel:api         x-correlation-id:req-42
 CustomerWelcomed    x-actor:WelcomeCustomerAutomation  x-channel:automation  x-correlation-id:req-42
-AccountOpened       x-actor:alice@bank                 x-channel:api         x-correlation-id:req-42
+AccountOpened       x-actor:user-7f3c                  x-channel:api         x-correlation-id:req-42
 ```
 
 Run the same query on the monitoring stream and you get the `CommandExecuted`s, the `AutomationProcessed` and the port calls of that flow beside them. The raw stream reads payloads as the JSON they are stored as, so nothing has to deserialize, and a protected value shows as its sealed envelope (see [Querying Events](/eventstore/how-to/query-events/)).

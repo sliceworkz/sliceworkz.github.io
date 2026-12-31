@@ -39,7 +39,7 @@ If you are not sure which library is affected, report it to the one you use dire
 The maintainers acknowledge the report, keep you informed while they look into it, and agree with you on
 when the fix and the advisory are published. You are credited in the advisory unless you prefer otherwise.
 The policies in [SECURITY.md for Eventstore](https://github.com/sliceworkz/eventstore/blob/v0.16.0/SECURITY.md)
-and [for Eventmodeling](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/SECURITY.md) state the
+and [for Eventmodeling](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/SECURITY.md) state the
 process; they do not set fixed response times.
 
 A vulnerability in a library that Eventstore or Eventmodeling depends on belongs with that library's
@@ -52,7 +52,7 @@ We support the latest release and the release before it. Older releases have rea
 | Library | Supported releases |
 |---|---|
 | Eventstore | 0.16.0 (latest), 0.15.0 |
-| Eventmodeling | 0.13.0 (latest), 0.12.0 |
+| Eventmodeling | 0.15.0 (latest), 0.14.0 |
 
 The [releases page](/releases/) shows which Eventstore release each Eventmodeling release is built on. If
 you run an older release, move to a supported one to receive fixes.
@@ -126,7 +126,7 @@ gh attestation verify sliceworkz-eventstore-<version>.cdx.json --repo sliceworkz
 gh attestation verify sliceworkz-eventmodeling-<version>.cdx.json --repo sliceworkz/eventmodeling
 ```
 
-Replace `<version>` with the release you use, for example `0.16.0` for Eventstore or `0.13.0` for
+Replace `<version>` with the release you use, for example `0.16.0` for Eventstore or `0.15.0` for
 Eventmodeling. The same commands work for every other module's jar.
 
 To scan an SBOM yourself, feed it to any scanner that reads CycloneDX, such as

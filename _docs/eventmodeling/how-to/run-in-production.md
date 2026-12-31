@@ -3,7 +3,7 @@ title: "Run in production"
 description: "PostgreSQL storage, several instances of one deployment, leader election, splitting front and batch instances, failure handling, health probes and the operator's controls."
 library: eventmodeling
 kind: how-to
-order: 13
+order: 15
 ---
 
 The [quickstart](/eventmodeling/tutorials/your-first-bounded-context/) runs a bounded context in one process on in-memory storage. This guide is about the other end: a bounded context on PostgreSQL, deployed as several instances, split into instances that serve requests and instances that do the background work, and kept running by an operator who can see what each processor is doing and stop or restart it without restarting anything else.
@@ -427,6 +427,8 @@ Banking banking = BoundedContext.newBuilder(Banking.class)
         .build();
 ```
 
+Stopping a context stops its processors, not what its slices wired in their `start...` methods: an endpoint keeps answering while the context is stopped, so one that should not has to ask `state()`. Starting the context again does not wire anything twice.
+
 Hand each bounded context a stream of its own (open it per context, as above): `terminate()` closes the stream it was given. The instructions are records of the sealed `ManagementInstruction`, each with a `Target`:
 
 | instruction | applies |
@@ -501,4 +503,4 @@ Two consequences for sizing: count processors freely, and look for the load in w
 - [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) — what every instance reports, and how to read it
 - [Leader Election with Leases](/eventstore/how-to/elect-a-leader/) — the lease primitive underneath
 - [Configuring PostgreSQL Storage](/eventstore/how-to/configure-postgresql-storage/) and [Lifecycle](/eventstore/how-to/start-and-close-a-store/) — the storage itself
-- The banking and payments examples: [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples)
+- The banking and payments examples: [sliceworkz-eventmodeling-examples](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples)

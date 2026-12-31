@@ -12,7 +12,7 @@ related:
 
 `sliceworkz-eventmodeling-testing` publishes a JUnit 5 base class per kind of component. Each builds a real
 bounded context over a real event storage around every test method and drives the component with the code a
-deployment runs. This page lists the bases and their methods, as of eventmodeling 0.13.0. How to use them is
+deployment runs. This page lists the bases and their methods, as of eventmodeling 0.15.0. How to use them is
 in [Test slices](/eventmodeling/how-to/test-slices/). All classes are in
 `org.sliceworkz.eventmodeling.testing` unless noted.
 
@@ -20,7 +20,7 @@ in [Test slices](/eventmodeling/how-to/test-slices/). All classes are in
 <dependency>
     <groupId>org.sliceworkz</groupId>
     <artifactId>sliceworkz-eventmodeling-testing</artifactId>
-    <version>0.13.0</version>
+    <version>0.15.0</version>
     <scope>test</scope>
 </dependency>
 ```
@@ -132,6 +132,7 @@ given(new AccountOpened(accountId, customerId, today))
 | `error(Class<? extends Throwable> type, String message)` | both, on the same exception |
 | `businessError()` | `error(BusinessException.class)` |
 | `businessError(String message)` | a `BusinessException` with this message |
+| `businessError(BusinessMessage expected)` | a `BusinessException` saying this message: its code, arguments and fallback compared as a whole |
 | `rulesViolated()` | a `RuleViolationException`; returns `EvaluationAssertions` on its evaluation |
 
 `TestResultWithResponse<D,R>` adds `R response()` for a command with a result.
@@ -158,7 +159,7 @@ given(new AccountOpened(accountId, customerId, today))
 | `events(D... events)` | Seeds events. |
 | `event(D event, Tags tags)` | Seeds one event with tags. |
 | `when(Consumer<A> action)` | Loads the aggregate and runs the action on it. |
-| `then()` | A `TestResult<D>` with `event`, `events`, `noEvents`, `error(String)`, `error(Class)`, `error(Class, String)`, `businessError()`, `businessError(String)`, as for `CommandTest`. |
+| `then()` | A `TestResult<D>` with `event`, `events`, `noEvents`, `error(String)`, `error(Class)`, `error(Class, String)`, `businessError()`, `businessError(String)`, `businessError(BusinessMessage)`, as for `CommandTest`. |
 
 ## `LiveModelTest<D,I,O>`, `InboundLiveModelTest<D,I,O>`, `OutboundLiveModelTest<D,I,O>`
 
@@ -256,7 +257,8 @@ the inbound event is not stored.
 | `then()` | A `TestResult<D>`. |
 
 `TestResult<D>`: `events(D...)`, `event(D)`, `event(D, Tags)`, `noEvents()`, `noTranslatorRegistered()`,
-`error(String)`, `error(Class)`, `error(Class, String)`, `businessError()`, `businessError(String)`, with
+`error(String)`, `error(Class)`, `error(Class, String)`, `businessError()`, `businessError(String)`,
+`businessError(BusinessMessage)`, with
 the meanings given for `CommandTest`. `noTranslatorRegistered()` asserts that no translator matched.
 
 ## `PublisherTest<D,I,O>`
@@ -332,4 +334,4 @@ A `BoundedContextObserver` that keeps everything it is told and checks the scope
 | `clear()` | forgets everything |
 
 `Recording`: `observation()`, `observation(Class<T>)`, `outcome()`, `outcome(Class<T>)`, `consumption()`,
-`failure()`, `parent()`, `closed()`, `thread()`.
+`decision()` (what a command decided on, empty for any other operation), `failure()`, `parent()`, `closed()`, `thread()`.

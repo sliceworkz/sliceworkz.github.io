@@ -3,7 +3,7 @@ title: "Call the outside world through ports"
 description: "How a feature slice reaches outside its bounded context through a port the application binds, and how every call through it is timed, sorted into an answer or a failure, and attributed to the slice that made it."
 library: eventmodeling
 kind: how-to
-order: 9
+order: 10
 ---
 
 A feature slice decides on events, but sooner or later one of them has to talk to something that is not an event: a payment network, a customer register run by another team, a message bus, the HTTP router the application uses. The framework's answer is a **port**: an interface the slice asks for, and an **adapter** the application binds to it on the builder.
@@ -18,7 +18,7 @@ On top of that, a port can be **monitored**: every call is timed, sorted into on
 
 This guide uses the banking domain of the [quickstart](/eventmodeling/tutorials/your-first-bounded-context/), with the outgoing transfers of [Automations and Policies](/eventmodeling/how-to/automate-with-todo-lists-and-policies/).
 
-> The reference in the repository is the payments example: [`PaymentGateway`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentGateway.java) is the port, [`ExecutePaymentFeatureSlice`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentFeatureSlice.java) takes it, and [`PaymentsExample`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/PaymentsExample.java) binds a monitored adapter to it. The banking code below has the same shape.
+> The reference in the repository is the payments example: [`PaymentGateway`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentGateway.java) is the port, [`ExecutePaymentFeatureSlice`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentFeatureSlice.java) takes it, and [`PaymentsExample`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/PaymentsExample.java) binds a monitored adapter to it. The banking code below has the same shape.
 {: .prompt-info }
 
 ## Declaring a Port
@@ -331,14 +331,15 @@ public static Object handle ( String actor, String correlationIdHeader, Supplier
 Two things pick the bound tracing up:
 
 - **A monitored port call with no component tracing** — the endpoint's own `directory.verify(...)` — is reported under it, so its `PortCalled` carries `x-correlation-id` of the request.
-- **The context's capabilities** — `execute(command)`, `read(...)`, `event(...)`, `evaluate(...)`, `aggregate(...)`, and `inbound().incoming(...)`/`translate(...)` — use it instead of minting a fresh one, so the `AccountOpened` the command raises carries the same `x-correlation-id`, `x-actor:alice` and `x-channel:api`.
+- **The context's capabilities** — `execute(command)`, `read(...)`, `event(...)`, `evaluate(...)`, `aggregate(...)`, and `inbound().incoming(...)`/`translate(...)` — use it instead of minting a fresh one, so the `AccountOpened` the command raises carries the same `x-correlation-id`, `x-actor:user-7f3c` and `x-channel:api`.
 
-Called as `handle("alice", "req-42", ...)`, the port event and the `AccountOpened` event both carry `x-correlation-id:req-42`. The publisher's `AccountAnnounced` continues the same flow, since a publisher carries the correlation id of the event it publishes.
+Called as `handle("user-7f3c", "req-42", ...)`, the port event and the `AccountOpened` event both carry `x-correlation-id:req-42`. The publisher's `AccountAnnounced` continues the same flow, since a publisher carries the correlation id of the event it publishes.
 
 The rules of the binding:
 
 - **Binding is the only way to say who a call is for.** No capability takes a `Tracing` argument; a component's own context (an automation's, a translator's, a policy's) carries the tracing of the event it handles, whatever is bound.
-- A call in the middle of an expression binds for just that call: `TracingScope.call(alice, () -> banking.execute(command))`, or `TracingScope.run(alice, () -> ...)` for work that answers nothing. Both restore what was bound before, also when the work throws.
+- **While an automation, a translator or a dispatcher runs, its tracing is bound to its thread.** A port it calls whose adapter executes a command on another bounded context runs that command in the same flow, with the component as the actor.
+- A call in the middle of an expression binds for just that call: `TracingScope.call(tracing, () -> banking.execute(command))`, or `TracingScope.run(tracing, () -> ...)` for work that answers nothing. Both restore what was bound before, also when the work throws.
 - A binding **belongs to its thread**. Nothing is inherited by a thread the request starts, nor by the processor threads of automations and dispatchers, which carry the tracing of the events they handle.
 - `close()` restores what was bound before, so scopes nest; it is idempotent and does nothing on another thread. `TracingScope.bind(null)` is an `IllegalArgumentException` — an edge that forgot its tracing should be visible.
 

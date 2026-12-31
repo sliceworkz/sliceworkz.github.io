@@ -42,8 +42,8 @@ copyright notice is "Copyright (C) 2025-2026 Sliceworkz / XTi". The full texts a
 
 - Eventstore: [LICENSE](https://github.com/sliceworkz/eventstore/blob/v0.16.0/LICENSE),
   [NOTICE](https://github.com/sliceworkz/eventstore/blob/v0.16.0/NOTICE)
-- Eventmodeling: [LICENSE](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/LICENSE),
-  [NOTICE](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/NOTICE)
+- Eventmodeling: [LICENSE](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/LICENSE),
+  [NOTICE](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/NOTICE)
 
 ### Using the libraries in your application
 

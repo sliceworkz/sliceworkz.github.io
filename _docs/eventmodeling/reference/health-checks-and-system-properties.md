@@ -13,7 +13,7 @@ related:
 
 `HealthCapability` answers how a bounded context is doing on the instance it is called on: `state()` for the
 lifecycle, `health()` or `health(Duration)` for a full `BoundedContextHealth`. This page lists the states,
-the checks and the system properties that tune the framework's timing, as of eventmodeling 0.13.0. The
+the checks and the system properties that tune the framework's timing, as of eventmodeling 0.15.0. The
 health types `HealthCheck` and `HealthStatus` are the eventstore's; see
 [Health checks and observations](/eventstore/reference/health-checks-and-observations/) for the storage's
 own report.
@@ -85,6 +85,12 @@ context that is `RUNNING`; before that every processor is parked on purpose.
 Details per processor check: `total`, `running`, `leading`, `stoppedOnFailure`, `stoppedByOperator`,
 `retrying`. The automations check adds `layoutConflicts` when another layout is seen.
 
+### Which components a check is about
+
+The in-memory read models and lag checks name the components concerned in a detail `components`
+(`BoundedContextHealth.COMPONENTS`), comma-separated, while they are `DEGRADED`. Whatever relies on one
+read model can tell from it whether that one is behind, or another one of the context.
+
 ### The lag measurement
 
 The lag of a processor is the age of the first stored event after its bookmark's read position, against this
@@ -98,6 +104,7 @@ instead. A leader-only processor is measured only on the instance that leads it.
 | `behind` | processors with unread events |
 | `beyondTolerance` | processors whose oldest unread event waited longer than the tolerance |
 | `oldestUnreadMillis` | the longest wait among them |
+| `components` | the names of the processors beyond the tolerance, comma-separated; only when the check is `DEGRADED` |
 
 ### Leadership details
 
