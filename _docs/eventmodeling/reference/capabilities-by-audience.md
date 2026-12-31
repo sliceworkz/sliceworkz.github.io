@@ -13,7 +13,7 @@ related:
 A built bounded context implements `AllCapabilities<D,I,O>`, which is a composition of narrower interfaces,
 one per kind of caller. Narrowing a reference costs nothing: a context already is every one of them, so
 `ApplicationCapabilities<BankingEvent> app = banking;` compiles without a cast. This page lists each
-interface with its methods, as of eventmodeling 0.13.0. Why the surface is split this way is in
+interface with its methods, as of eventmodeling 0.15.0. Why the surface is split this way is in
 [Who may do what](/eventmodeling/concepts/who-may-do-what/).
 
 `D`, `I` and `O` stand for the context's domain, inbound and outbound event types.
@@ -205,6 +205,8 @@ and translators reach it through their own contexts.
 | | `<T> T port(Class<T> portType, String qualification)` | The adapter bound under a qualification. |
 | `FeatureSliceCapabilities` | `<T> List<T> getDeployedFeatureSlices()` | The slice instances this context deployed. |
 | | `<T> List<T> getUndeployedFeatureSlices()` | The slices found by the scan but refused by `features().filter(...)`. |
+| | `List<BusinessCapability> businessCapabilities()` | What the slices configured on this instance offer outside the application's own screens, ordered by id. |
+| | `Optional<BusinessCapability> businessCapabilityOf(Class<?> component)` | The capability of the slice in that component's own package, for an endpoint's or a tool's class. Empty when that slice declared none, or there is no slice in the package. |
 
 ## Component contexts
 

@@ -195,7 +195,8 @@ parameter beside every capability method, doubled every overload set, and a call
 and not the next would split its own flow without noticing.
 
 The kernel writes the actor, channel and correlation id as tags on every event the command appends. The
-command reads the actor with `context.actor()`, which is how it decides who may override a rule.
+command reads the actor with `context.actor()`, which is how it decides who may override a rule. The actor is an anonymous id, never a name: a
+tag is stored in the clear and cannot be erased.
 
 ## Summary
 

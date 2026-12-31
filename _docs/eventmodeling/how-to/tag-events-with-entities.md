@@ -191,7 +191,7 @@ Tag an event with every entity it is about. `AccountOpened` is about the account
 
 That an event can belong to several such boundaries at once is the point of DCB, and the reason the type is called `Entity` and not `Aggregate`: an aggregate boundary is a single owner of its events, which is exactly what tags are not. See [Commands and Decision Models](/eventmodeling/concepts/commands-and-the-consistency-boundary/) for how a decision model's filter becomes a command's consistency boundary.
 
-A *month*, a *period* or another time-based concept can be an entity too, when events are about it and decisions are made per instance of it. The repository's [`BankingDomainWithClosingTheBooks`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingDomainWithClosingTheBooks.java) declares a `MONTH` entity with a `MonthId`, and a helper that turns a `YearMonth` into one so every tag spells it the same way.
+A *month*, a *period* or another time-based concept can be an entity too, when events are about it and decisions are made per instance of it. The repository's [`BankingDomainWithClosingTheBooks`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingDomainWithClosingTheBooks.java) declares a `MONTH` entity with a `MonthId`, and a helper that turns a `YearMonth` into one so every tag spells it the same way.
 
 ## Events That State Their Own Tags
 
@@ -259,7 +259,7 @@ The transfer above shows the shape for an event about two instances of one entit
 
 ## The Kernel's Own Tags
 
-Your entity tags are not the only tags on an event. The framework adds tracing tags to everything it appends, all with an `x-` prefix: `x-actor`, `x-channel`, `x-correlation-id`, `x-instance-logical` and friends, and, on events raised in reaction to another event, `x-caused-by`. They say who did what, in which flow, from which process. Matching is containment, so they never get in the way of a filter or a boundary built on your entity tags. Do not choose entity names starting with `x-`. [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) covers what they carry and how to read them.
+Your entity tags are not the only tags on an event. The framework adds tracing tags to everything it appends, all with an `x-` prefix: `x-actor`, `x-channel`, `x-correlation-id`, `x-instance-logical` and friends, `x-entered-through` and, on events raised in reaction to another event, `x-caused-by`. They say who did what, in which flow, from which process. Matching is containment, so they never get in the way of a filter or a boundary built on your entity tags. Do not choose entity names starting with `x-`. [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) covers what they carry and how to read them.
 
 ## Testing with Unpredictable Ids
 

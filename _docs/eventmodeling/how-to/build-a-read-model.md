@@ -95,7 +95,7 @@ A live read model replays its events on every read, so keep that set small by de
 
 **Scope the filter by tag** to the entity the read is about, as above. Several tags narrow further: the
 banking example's
-[`MonthStatementReadModel`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/monthstatement/MonthStatementReadModel.java)
+[`MonthStatementReadModel`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/monthstatement/MonthStatementReadModel.java)
 filters on the account and the month, so one statement replays one period.
 
 **Start from a savepoint.** When the domain has an event that summarises everything before it, return the
@@ -378,7 +378,7 @@ final class BalanceFold {
 
 `build()` refuses a `SeededReadModel` registered eventually consistent (`seed()` would never be called) or
 with snapshots. The banking example's
-[`currentbalance`](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/currentbalance)
+[`currentbalance`](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/currentbalance)
 slice is the worked version.
 
 ## Snapshot a live read model

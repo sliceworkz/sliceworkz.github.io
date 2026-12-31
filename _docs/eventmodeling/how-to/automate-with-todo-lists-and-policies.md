@@ -3,7 +3,7 @@ title: "Automate with to-do lists and policies"
 description: "Reacting to what happened — a to-do list worked off by an automation, or a policy that turns one event into one command — and what each costs when the work fails."
 library: eventmodeling
 kind: how-to
-order: 7
+order: 8
 ---
 
 Event Modeling has one pattern for "the system does something by itself": **events → to-do list → processor → command → events**. The framework offers it in two forms:
@@ -44,7 +44,7 @@ public interface BankingDomain {
 }
 ```
 
-> The automation half of this guide mirrors the payments example in the repository: [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java) and [`PaymentsToExecuteTodoList`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoList.java), and the policy half [`BlockCardsOfAccountPolicy`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicy.java). Read them next to this page.
+> The automation half of this guide mirrors the payments example in the repository: [`ExecutePaymentAutomation`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomation.java) and [`PaymentsToExecuteTodoList`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/PaymentsToExecuteTodoList.java), and the policy half [`BlockCardsOfAccountPolicy`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/blockcardsofaccount/BlockCardsOfAccountPolicy.java). Read them next to this page.
 {: .prompt-info }
 
 ## Automations
@@ -318,6 +318,18 @@ Every event carries an `x-correlation-id` naming the flow it belongs to — comm
 
 `CorrelatedTodoItem` is that link. The to-do list captures the id where it is visible (`Tracing.readFrom(event).correlationId()` in `apply`, above) and the item carries it. When the item implements the interface, `handle` and `onFailure` get a context whose tracing carries that id, per item, so everything the automation raises for it lands in the same flow as the request that started it. An item that does not implement it gets the batch's tracing, whose id names the automation run. See [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/).
 
+The interface has two more methods, with defaults, for what else a flow carries: `enteredThrough()`, the application it came in through, and `sampled()`, whether an observer is following it. Capture both the same way when you use them:
+
+```java
+public record TransferToExecute ( TransferId transferId, String correlationId, Entry enteredThrough, boolean sampled )
+        implements CorrelatedTodoItem { }
+
+Tracing flow = Tracing.readFrom(event);
+new TransferToExecute(requested.transferId(), flow.correlationId(), flow.enteredThrough(), flow.sampled());
+```
+
+The item's tracing is bound while `handle` and `onFailure` run, so a port you call from them works in the same flow, even when its adapter executes a command on another bounded context.
+
 ### Parallelism: partitions
 
 One partition of an automation is **sequential**: one thread, on one leader, the next item only after the current one. That is what makes the order of `streamItems` mean anything. Where one queue is not fast enough — every item calls a slow external service, a language model or a payment gateway — declare how many partitions the work is spread over:
@@ -548,7 +560,7 @@ void aFrozenAccountsCardsAreBlockedOnce ( ) {
 }
 ```
 
-See [Testing Feature Slices](/eventmodeling/how-to/test-slices/) for both bases, and [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) for every `onFailure` branch covered, deferred retries included — tested by seeding an attempt whose due time has already passed rather than waiting one out.
+See [Testing Feature Slices](/eventmodeling/how-to/test-slices/) for both bases, and [`ExecutePaymentAutomationTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/payments/features/executepayment/ExecutePaymentAutomationTest.java) for every `onFailure` branch covered, deferred retries included — tested by seeding an attempt whose due time has already passed rather than waiting one out.
 
 ## Summary
 

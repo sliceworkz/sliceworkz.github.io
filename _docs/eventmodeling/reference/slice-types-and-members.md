@@ -14,7 +14,7 @@ related:
 A feature slice is a class annotated `@FeatureSlice` that implements `Slice<C>`, found by the package scan
 `features().rootPackage(...)` configures. Its type is never declared: the framework derives it from the
 components the slice registers. This page lists the annotation, the interface, the type rule and the member
-descriptors, as of eventmodeling 0.13.0. The slice types live in `org.sliceworkz.eventmodeling.slices`; the
+descriptors, as of eventmodeling 0.15.0. The slice types live in `org.sliceworkz.eventmodeling.slices`; the
 member types are nested in `org.sliceworkz.eventmodeling.boundedcontext.BoundedContextEvent`.
 
 ```java
@@ -62,14 +62,15 @@ All methods have defaults.
 | `void configureQuery(BoundedContextBuilder<C>)` | does nothing | Called during `build()` when queries are enabled. Register the read models queries read. |
 | `void configureAutomation(BoundedContextBuilder<C>)` | does nothing | Called during `build()` when automations are enabled. Register automations, their to-do lists, policies and publishers. |
 | `void configureProjection(BoundedContextBuilder<C>)` | does nothing | Called during `build()` when projections are enabled. Register eventually consistent read models a processor keeps current. |
-| `void startCommand(C)` | does nothing | Called during `start()` when commands are enabled. Wire endpoints that execute commands. |
-| `void startQuery(C)` | does nothing | Called during `start()` when queries are enabled. |
-| `void startAutomation(C)` | does nothing | Called during `start()` when automations are enabled. |
-| `void startProjection(C)` | does nothing | Called during `start()` when projections are enabled. |
+| `void startCommand(C)` | does nothing | Called during the first `start()` when commands are enabled. Wire endpoints that execute commands. |
+| `void startQuery(C)` | does nothing | Called during the first `start()` when queries are enabled. |
+| `void startAutomation(C)` | does nothing | Called during the first `start()` when automations are enabled. |
+| `void startProjection(C)` | does nothing | Called during the first `start()` when projections are enabled. |
 
 Configuration runs in the order command, query, automation, projection, per slice, during `build()`. The
 `start...` methods run in the same order per deployed slice, after `BoundedContextStarting` is emitted and
-before the processors start. A slice's `start...` methods are handed a view of the context whose
+before the processors start. They run once per context: a stopped context that is started again
+does not run them, since what they wired is still there. A slice's `start...` methods are handed a view of the context whose
 `port(...)` attributes calls made outside any component to that slice.
 
 ## `Aspect`

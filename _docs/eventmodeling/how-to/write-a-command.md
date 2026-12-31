@@ -8,6 +8,7 @@ related:
   - /eventmodeling/concepts/commands-and-the-consistency-boundary/
   - /eventmodeling/how-to/retry-a-command-on-a-conflict/
   - /eventmodeling/how-to/enforce-a-business-rule/
+  - /eventmodeling/how-to/word-messages-in-the-readers-language/
 ---
 
 A command is the write side of a state change slice: it reads the history it needs, decides, and raises
@@ -18,7 +19,7 @@ the framework checks when it appends is explained in
 The samples use the banking domain of the
 [tutorials](/eventmodeling/tutorials/your-first-bounded-context/), extended with withdrawals, closing an
 account and a monthly closing (`MonthClosed` carries the closing balance). The repository's
-[banking example](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking)
+[banking example](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking)
 is the fuller version.
 
 ## Write the command
@@ -142,7 +143,7 @@ and handle the savepoint in `when`: `case MonthClosed month -> { exists = true; 
 The framework reads `initQuery()` first, then the filter forward from after what it found. Give the two
 **disjoint** event types, or a savepoint is folded twice. Both reads are part of the append's check, so a
 month closed meanwhile conflicts too; you do not have to add the savepoint types to the filter for that.
-[`ActivePeriodDecisionModel`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/currentperiod/ActivePeriodDecisionModel.java)
+[`ActivePeriodDecisionModel`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/currentperiod/ActivePeriodDecisionModel.java)
 is the full version. The pattern itself is described in
 [Use the savepoint pattern](/eventstore/how-to/use-the-savepoint-pattern/).
 
@@ -215,7 +216,7 @@ nothing or an idempotent repeat was swallowed.
 | the command throws | the caller does |
 |---|---|
 | `IllegalArgumentException` (constructor) | fix the request; never retry |
-| `BusinessException` | show the reason; the answer is no |
+| `BusinessException` | show the reason, [in the reader's language](/eventmodeling/how-to/word-messages-in-the-readers-language/); the answer is no |
 | `OptimisticLockingException` | execute again, or let [`Execution.retrying()`](/eventmodeling/how-to/retry-a-command-on-a-conflict/) do it |
 
 ### Say who the command is for
@@ -224,20 +225,23 @@ Who executes a command, through which channel and in which flow is a `Tracing`, 
 the work rather than passed as an argument:
 
 ```java
-Tracing alice = Tracing.actorAndChannel("alice", "counter");
+Tracing teller = Tracing.actorAndChannel("user-7f3c", "counter");
 
-try ( TracingScope asAlice = TracingScope.bind(alice) ) {
+try ( TracingScope asTeller = TracingScope.bind(teller) ) {
     bank.execute(new WithdrawCommand(accountId, new BigDecimal("250")));
 }
 
 // or around one call
-Optional<EventReference> ref = TracingScope.call(alice, () -> bank.execute(command));
+Optional<EventReference> ref = TracingScope.call(teller, () -> bank.execute(command));
 ```
 
 The framework writes the actor, the channel and a correlation id as tags (`x-actor`, `x-channel`,
 `x-correlation-id`) on every event the command appends, and the command reads the actor with
 `context.actor()`. Without a bound tracing, the command starts a flow of its own with no actor. An HTTP
-layer binds the authenticated user's tracing once per request. See
+layer binds the authenticated user's tracing once per request.
+
+**The actor is an anonymous id, never a name or an email address.** Tags are stored in the clear and no erasure
+of personal data reaches them, so use the id your application minted for the user. See
 [Observe a bounded context](/eventmodeling/how-to/observe-a-bounded-context/) for correlation across
 automations and translators.
 

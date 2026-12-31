@@ -22,7 +22,7 @@ The framework files every capability of a bounded context under an **audience** 
 | **Operator** — an admin endpoint, a dashboard | `OperationsCapabilities` | `automations`, `restartAutomation`, `stopAutomation`, `processors`, `restartProcessor`, `stopProcessor`, `skipStalledEvent`, `state`, `health` |
 | **Erasure requests** | `PrivacyCapability` | `erase`, `eraseCategory` |
 | **The escape hatch** | `ProvidedEventCapability<D>` | `event` |
-| **Owner** — whatever built the context | your context interface (`Banking`) | all of the above, plus `start`/`startInBackground`/`stop`/`terminate`, `port`, `getDeployedFeatureSlices`/`getUndeployedFeatureSlices`, and `inbound()`/`outbound()`, whose results it narrows for the two audiences above |
+| **Owner** — whatever built the context | your context interface (`Banking`) | all of the above, plus `start`/`startInBackground`/`stop`/`terminate`, `port`, `getDeployedFeatureSlices`/`getUndeployedFeatureSlices`, `businessCapabilities`/`businessCapabilityOf`, and `inbound()`/`outbound()`, whose results it narrows for the two audiences above |
 
 `OperationsCapabilities` is itself the composition of `AutomationAdminCapability` (the three automation methods), `ProcessorAdminCapability` (the four processor methods) and `HealthCapability` (`state` and `health`), for code that needs only one of them — a health endpoint holds a `HealthCapability` and can stop nothing.
 
@@ -322,6 +322,10 @@ As with `read`, the read model must be registered `.live()` on that context. Thi
 
 When you extend a context interface, decide whose a method is, and put it on the narrowest interface that serves that caller. A capability that widens only the wide surface breaks no test: the extra method is simply never called through a narrow type, and nobody notices it is reachable from everywhere the wide type goes. The framework holds its own surface to this — every method reachable on a bounded context is filed under some narrower audience, and that is checked by its build.
 
+## What a Slice Offers the Outside World Is Another Question
+
+The interfaces on this page say what code *holding a reference* to a context may call. Which slices a program or an AI agent outside your application may use is a separate decision, taken per slice with `builder.capability()` and called a `BusinessCapability`. See [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/).
+
 ## Summary
 
 - `BoundedContext` is the composition of audiences: application, inbound edge, operator, erasure, escape hatch, owner. The inbound edge and the readers of the inbound and outbound streams are narrowed from `inbound()` and `outbound()`.
@@ -331,6 +335,6 @@ When you extend a context interface, decide whose a method is, and put it on the
 - Lifecycle is the owner's; operators stop and restart named processors on the instance they call, and decide nothing; erasure is its own audience.
 - No audience opens the event log; `UnboundedReadModelCapability` is named explicitly by a dashboard interface that needs it.
 
-The repository's [`WHO-MAY-DO-WHAT.md`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/WHO-MAY-DO-WHAT.md) is the reference this guide follows, and the banking example's [`BankingApi`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingApi.java) the shape to copy.
+The repository's [`WHO-MAY-DO-WHAT.md`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/WHO-MAY-DO-WHAT.md) is the reference this guide follows, and the banking example's [`BankingApi`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingApi.java) the shape to copy.
 
 Next: [Testing Feature Slices](/eventmodeling/how-to/test-slices/).

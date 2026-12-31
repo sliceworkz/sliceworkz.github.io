@@ -3,7 +3,7 @@ title: "Erase a person's data"
 description: "Declaring personal data as Shreddable values in domain events, configuring where the keys live, erasing a person or one category of their data, and what erasure does not reach."
 library: eventmodeling
 kind: how-to
-order: 10
+order: 12
 ---
 
 An event log is append-only, and a request to be forgotten asks you to remove something from it. The eventstore resolves that conflict with **crypto-shredding**: personal data is stored encrypted under a key held per person, and erasing the person destroys the key. The events stay byte-identical; what they held about that person can no longer be read — in the table, in the write-ahead log, on the replicas and in every backup.
@@ -338,6 +338,8 @@ Give the forgetting command no "already forgotten" guard: refusing a second requ
 | another instance's key cache | the PostgreSQL key store caches resolved keys, one hour by default; an erasure on one instance is seen by the others within that | state the bound in your data protection notice, or configure a shorter time-to-live |
 
 The eventstore guide's [What Erasure Does Not Reach](/eventstore/how-to/erase-personal-data/#what-erasure-does-not-reach) has the full list, and its [audit view](/eventstore/how-to/erase-personal-data/#auditing-what-is-protected-and-what-was-erased) answers which subjects hold protected data and which erasures happened — without being able to decrypt anything.
+
+**The actor of an event is never erased either.** `x-actor` and the other `x-*` tags are stored in the clear, and a tag cannot be encrypted. Bind the application's anonymous id of the user as the actor, never a name or an email address (see [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/#what-every-event-carries)).
 
 ## Testing
 

@@ -122,6 +122,11 @@ Without `overridableWhen`, nobody may make a pre-authorized override (an authori
 authorization), while anybody who asks may make a post-justified override or an override with
 explanation, since those levels attach their own obligation to the override.
 
+A call made with a key overrides nothing, whatever the command answers: a program cannot take a person's
+deliberate decision. Only a person's own agent may, since it can ask that person. The kernel holds the rule, the
+request and the caller at that moment, so it says so in a preview too, where an edge that refused such requests
+could not. See [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/).
+
 The alternative, an override policy configured on the builder, loses three ways: it cannot read history,
 so it cannot express a quota or a role granted through events; it sits outside the boundary, so two
 overrides can race past it; and it escapes the command's tests.
@@ -167,6 +172,11 @@ payload.
 `RuleViolation` is an ordinary payload record: its constructor is lenient, as every record stored in an
 event must be, and its derived methods carry no `get` or `is` prefix, so a JSON mapper does not write them
 into every stored event and then refuse to read them back.
+
+A check may give its message as a `BusinessMessage`: a code and typed arguments that a front end words in the
+reader's language, with an English fallback. The recorded violation then holds that message beside the text, so
+history is shown in the language of whoever reads it. Personal data in it is encrypted for the person it is
+about, and left out of the text. See [Word messages in the reader's language](/eventmodeling/how-to/word-messages-in-the-readers-language/).
 
 ## Evaluating Before Executing
 

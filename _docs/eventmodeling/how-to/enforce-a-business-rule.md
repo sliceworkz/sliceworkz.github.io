@@ -6,6 +6,7 @@ kind: how-to
 order: 6
 related:
   - /eventmodeling/concepts/business-rules-and-enforcement-levels/
+  - /eventmodeling/how-to/word-messages-in-the-readers-language/
   - /eventmodeling/how-to/write-a-command/
   - /eventmodeling/concepts/where-validations-go/
 ---
@@ -20,9 +21,9 @@ A request that makes no sense (the account does not exist) is not such a rule: k
 `BusinessException`, as in [Write a command](/eventmodeling/how-to/write-a-command/).
 
 The samples are a simplified version of the repository's banking example:
-[`WithdrawCommand`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommand.java),
-[`DepositCommand`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/deposit/DepositCommand.java)
-and [`BankingBusinessRulesExample`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingBusinessRulesExample.java),
+[`WithdrawCommand`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommand.java),
+[`DepositCommand`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/features/deposit/DepositCommand.java)
+and [`BankingBusinessRulesExample`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/main/java/org/sliceworkz/eventmodeling/examples/banking/BankingBusinessRulesExample.java),
 which runs it all. Here a money movement carries a description and the rule violations it went ahead with:
 `MoneyWithdrawn(AccountId accountId, BigDecimal amount, String description, List<RuleViolation> ruleViolations)`.
 
@@ -135,6 +136,10 @@ public record WithdrawCommand ( AccountId accountId, BigDecimal amount, String d
    an `IllegalStateException`, since the recorded violations must be the judged ones.
 4. **Check on decision models**, so the facts a rule is judged on are inside the consistency boundary.
 
+The messages here are plain English text. For a front end that speaks more languages, pass a `BusinessMessage`
+to `check` and `overridableWhen` instead: a code, typed arguments and an English fallback. See
+[Word messages in the reader's language](/eventmodeling/how-to/word-messages-in-the-readers-language/).
+
 ## Decide who may override
 
 `overridableWhen(authorized, whyNot)` on a check says whether *this* actor may override *this* violation,
@@ -184,6 +189,12 @@ public class OverdraftExceptionsTodayDecisionModel implements DecisionModel<Bank
 `overridableWhen`, nobody may make a pre-authorized override, and anybody who asks may make a
 post-justified override or an override with explanation.
 
+**A call made with a key overrides nothing**, whatever the command decides, because an override is a person's
+deliberate decision. When the bound tracing names a key (`Tracing.key(keyId, caller)`), every violation that could
+be overridden blocks, with the reason "only a person can override this rule, not a call made with a key", in an
+execution and an evaluation alike. The one exception is a person's own agent (`Caller.PERSONS_AGENT`), which can
+ask that person. See [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/#bind-the-key-a-call-was-made-with).
+
 ## Send the overrides the user asked for
 
 Overrides are part of the request, like the amount:
@@ -201,8 +212,8 @@ sent, and `with(rule, explanation)` adds one with an explanation, which a rule e
 every ticked box. Execute the command for the user it is for, with the tracing bound:
 
 ```java
-Tracing alice = Tracing.actorAndChannel("alice", "counter");
-TracingScope.call(alice, () -> bank.execute(command, Execution.retrying()));
+Tracing teller = Tracing.actorAndChannel("user-7f3c", "counter");   // an anonymous id, never a name
+TracingScope.call(teller, () -> bank.execute(command, Execution.retrying()));
 ```
 
 ## Preview before submitting
@@ -211,7 +222,7 @@ TracingScope.call(alice, () -> bank.execute(command, Execution.retrying()));
 the append:
 
 ```java
-Evaluation preview = TracingScope.call(alice, () -> bank.evaluate(command));
+Evaluation preview = TracingScope.call(teller, () -> bank.evaluate(command));
 
 switch ( preview.outcome() ) {
     case WOULD_SUCCEED  -> enableSubmit();
@@ -271,7 +282,7 @@ static WithdrawCommand toCommand ( Context ctx ) {
 }
 
 static Tracing tracingOf ( Context ctx ) {
-    return Tracing.actorAndChannel(ctx.attribute("username"), "api");   // set by your authentication
+    return Tracing.actorAndChannel(ctx.attribute("userId"), "api");   // an anonymous id, set by your authentication
 }
 ```
 
@@ -289,18 +300,22 @@ static Tracing tracingOf ( Context ctx ) {
 A `QUERY` for a teller overdrawing by 150 answers:
 
 ```json
-{ "outcome": "NEEDS_OVERRIDE", "rejection": null,
+{ "outcome": "NEEDS_OVERRIDE", "rejection": null, "rejectionMessage": null,
   "judgements": [ { "rule": "no-overdraft",
                     "statement": "A withdrawal must not make the balance of the account negative.",
                     "enforcementLevel": "PRE_AUTHORIZED_OVERRIDE", "message": "The balance would become -150",
                     "verdict": "OVERRIDE_REQUIRED", "reason": null, "explanation": null,
+                    "businessMessage": null, "reasonMessage": null,
                     "overridable": true, "explanationRequired": false } ] }
 ```
 
+- `rejectionMessage`, `businessMessage` and `reasonMessage` are the text beside them as a `BusinessMessage`,
+  and `null` for plain text.
 - Mark the preview `Cache-Control: no-store`: it depends on the current state and on who asks.
 - A browser on another origin sends a CORS preflight for `QUERY`; allow the method there, and check that
   proxies in between let it through.
-- Take the actor from your authentication, never from the body: it decides who may override.
+- Take the actor from your authentication, never from the body: it decides who may override. Use the
+  application's anonymous id of the user: the actor is stored as a tag, which no erasure reaches.
 
 ## Follow up an override afterwards
 
@@ -346,7 +361,7 @@ void aTellerIsOfferedTheOverdraftAsAnOverride ( ) {
     given()
         .event(new AccountOpened(ACCOUNT_1, CUSTOMER.id("cust-1"), TODAY), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
         .event(new MoneyDeposited(ACCOUNT_1, new BigDecimal("100"), "salary", List.of()), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
-        .as("alice")
+        .as("teller-1")
         .whenEvaluated(new WithdrawCommand(ACCOUNT_1, new BigDecimal("250"), "tv", TODAY, Overrides.none()))
         .thenEvaluation()
         .needsOverrideOf(NO_OVERDRAFT)
@@ -358,7 +373,7 @@ void aTellerGrantsAnOverdraftAndItIsRecorded ( ) {
     given()
         .event(new AccountOpened(ACCOUNT_1, CUSTOMER.id("cust-1"), TODAY), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
         .event(new MoneyDeposited(ACCOUNT_1, new BigDecimal("100"), "salary", List.of()), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
-        .as("alice")
+        .as("teller-1")
         .when(new WithdrawCommand(ACCOUNT_1, new BigDecimal("250"), "tv", TODAY, Overrides.of(NO_OVERDRAFT.id())))
         .then()
         .event(new MoneyWithdrawn(ACCOUNT_1, new BigDecimal("250"), "tv", List.of(
@@ -374,7 +389,7 @@ void theFourthOverdraftOfTheDayIsRefused ( ) {
     Tags overdraftTags = Tags.of(ACCOUNT.tag(ACCOUNT_1), RuleTags.overridden(NO_OVERDRAFT));
     given()
         .event(new AccountOpened(ACCOUNT_1, CUSTOMER.id("cust-1"), TODAY), Tags.of(ACCOUNT.tag(ACCOUNT_1)))
-        .as("alice")
+        .as("teller-1")
         .event(earlier, overdraftTags)
         .event(earlier, overdraftTags)
         .event(earlier, overdraftTags)
@@ -396,5 +411,5 @@ void theFourthOverdraftOfTheDayIsRefused ( ) {
   `RuleTags.overridden(rule)`, as the kernel stores them.
 
 The repository's
-[`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.13.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java)
+[`WithdrawCommandTest`](https://github.com/sliceworkz/eventmodeling/blob/v0.15.0/sliceworkz-eventmodeling-examples/src/test/java/org/sliceworkz/eventmodeling/examples/banking/features/withdraw/WithdrawCommandTest.java)
 covers every level of the full example.

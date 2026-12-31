@@ -13,7 +13,7 @@ related:
 
 A bounded context is built with `BoundedContext.newBuilder(Class<C>)`, configured on the returned
 `BoundedContextBuilder<C>` and produced by `build()`. This page lists every method of the builder and of
-the sub-builders it hands out, as of eventmodeling 0.13.0. The types live in
+the sub-builders it hands out, as of eventmodeling 0.15.0. The types live in
 `org.sliceworkz.eventmodeling.boundedcontext` unless noted.
 
 ```java
@@ -83,6 +83,19 @@ context's event types. `build()` checks that instead; see [What `build()` reject
 | `automation(Automation<?,?> automation)` | the builder | Registers an automation. Its to-do list is registered separately, `readmodel(todoList).eventuallyConsistent()`. |
 | `policy(Policy<?> policy)` | `PolicySpecification<C>` | Registers a policy. Register it from `configureAutomation`. |
 | `businessRules(BusinessRule... rules)` | the builder | Declares rules of the context's rulebook, announced on `BoundedContextStarting`. Calls accumulate. The same rule declared twice is harmless; one id declared with a different statement or enforcement level is `IllegalArgumentException`. |
+| `capability()` | `CapabilityDeclaration` | Declares what the slice being configured offers outside the application's own screens. A slice that does not call it is offered to nobody. The same declaration on every call. `IllegalStateException` outside a slice's `configure...` methods. |
+
+### `capability()` → `CapabilityDeclaration`
+
+| Method | Meaning |
+|---|---|
+| `forPersons(Channel channel, Channel... andThrough)` | Offered to people, each acting as themselves, through `Channel.API`, `Channel.MCP` or both. |
+| `forIntegrations(Channel channel, Channel... andThrough)` | Offered to programs linked to an organisation. `Channel.MCP` is `IllegalArgumentException`: a program uses the API. |
+| `forAgents(Channel channel, Channel... andThrough)` | Offered to the AI agents of an organisation. |
+| `id(String id)` | The slice's part of the capability's id, in kebab case. Default: the slice's name in kebab case. |
+
+Offering a slice to one audience twice with different channels, or giving it two ids, is
+`IllegalArgumentException`. See [Offer a slice outside the application](/eventmodeling/how-to/offer-a-slice-outside/).
 
 ### `readmodel(Class)` → `LiveModelSpecification<C>`
 
@@ -255,6 +268,7 @@ has been configured, before any module exists; each names every offender at once
 | Publisher reading a read model that is not live here (after the scan) | A class in the publisher's `reads()` is not registered `.live()` on the domain stream on this instance. |
 | Policy outside the automation aspect (after the scan) | A slice registered a policy from another aspect than `configureAutomation`. |
 | Policy without its choices (after the scan) | Its start (`fromNowOn()` / `fromTheBeginning()`) or its rejection handling (`stallOnRejection()` / `skipRejections()`) was not chosen. |
+| Business capabilities (after the scan) | A slice that called `capability()` offers it to nobody, shares its package with another slice of the context (deployed or not), or has the id of another slice. |
 | Component names (while modules are built) | A read model, automation, translator, dispatcher, publisher or policy has a blank name, an anonymous or synthetic class whose name is its class name, or shares its name with another component of its kind. The name keys its bookmark. |
 
 Rejected at the call rather than at `build()`: a `null` translator, dispatcher, publisher, policy or

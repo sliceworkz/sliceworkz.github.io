@@ -110,8 +110,8 @@ instance run everything, with a warning. See
 
 ## Releases go together
 
-Each Eventmodeling release is built on one Eventstore release. Eventmodeling 0.13.0 is built on Eventstore
-0.16.0, and Eventmodeling 0.12.0 on Eventstore 0.15.0. The Eventmodeling BOM imports the Eventstore BOM
+Each Eventmodeling release is built on one Eventstore release. Eventmodeling 0.15.0 and
+0.14.0 are both built on Eventstore 0.16.0. The Eventmodeling BOM imports the Eventstore BOM
 of that release, so importing `sliceworkz-eventmodeling-bom` pins both and you add the storage artifact
 without a version:
 
@@ -121,7 +121,7 @@ without a version:
         <dependency>
             <groupId>org.sliceworkz</groupId>
             <artifactId>sliceworkz-eventmodeling-bom</artifactId>
-            <version>0.13.0</version>
+            <version>0.15.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

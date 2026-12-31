@@ -10,7 +10,7 @@ This guide gets you started with Sliceworkz EventModeling, an opinionated Java f
 
 Every box on an event model has a home in the framework: a **command** raises **domain events**, a **read model** answers questions out of them, an **automation** or a **policy** reacts to them, a **translator** takes in what other systems tell you, and a **publisher** and **dispatcher** tell other systems what happened. Each vertical slice of the model becomes a **feature slice** in the code. Underneath, everything is stored in the <a href="/eventstore/">Sliceworkz Eventstore</a>, and every command decides within a **Dynamic Consistency Boundary** (DCB) rather than an aggregate.
 
-We build a small banking context: open an account, deposit money into it, and read it back two ways — one read model projected on demand, one projected in the background. The guide uses version **0.13.0**, built on Eventstore 0.16.0.
+We build a small banking context: open an account, deposit money into it, and read it back two ways — one read model projected on demand, one projected in the background. The guide uses version **0.15.0**, built on Eventstore 0.16.0.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ Sliceworkz EventModeling is available in <a href="https://mvnrepository.com/arti
 
 ```xml
 <properties>
-    <sliceworkz.eventmodeling.version>0.13.0</sliceworkz.eventmodeling.version>
+    <sliceworkz.eventmodeling.version>0.15.0</sliceworkz.eventmodeling.version>
 </properties>
 
 <dependencyManagement>
@@ -694,4 +694,4 @@ The guides take each part further:
 11. [Testing Feature Slices](/eventmodeling/how-to/test-slices/)
 12. [Running in Production](/eventmodeling/how-to/run-in-production/), [Observability and Tracing](/eventmodeling/how-to/observe-a-bounded-context/) and [Personal Data and Erasure](/eventmodeling/how-to/erase-a-persons-data/)
 
-The [examples module](https://github.com/sliceworkz/eventmodeling/tree/v0.13.0/sliceworkz-eventmodeling-examples) in the repository holds a larger banking context — closing the books, business rules, a policy — and a payments context with an automation whose external calls can fail.
+The [examples module](https://github.com/sliceworkz/eventmodeling/tree/v0.15.0/sliceworkz-eventmodeling-examples) in the repository holds a larger banking context — closing the books, business rules, a policy — and a payments context with an automation whose external calls can fail.
