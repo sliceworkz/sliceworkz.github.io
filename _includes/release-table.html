@@ -12,7 +12,7 @@
         <td>{% if r.date %}{{ r.date | date: "%-d %b %Y" }}{% else %}—{% endif %}</td>
         {%- if lib == "eventmodeling" %}<td class="mono">{{ r.eventstore | default: "—" }}</td>{% endif %}
         <td>{% include status.html status=r.status %}</td>
-        <td>{% if r.date %}<a href="https://github.com/{{ site.github_org }}/{{ lib }}/releases/tag/v{{ r.version }}">Release notes ↗</a>{% else %}No more fixes{% endif %}</td>
+        <td>{% if r.notes == "file" %}{% assign line = r.version | split: "." | slice: 0, 2 | join: "." %}<a href="https://github.com/{{ site.github_org }}/{{ lib }}/blob/release/{{ line }}/RELEASE-NOTES.md">Release notes ↗</a>{% elsif r.date %}<a href="https://github.com/{{ site.github_org }}/{{ lib }}/releases/tag/v{{ r.version }}">Release notes ↗</a>{% else %}No more fixes{% endif %}</td>
       </tr>
       {%- endfor %}
     </tbody>

@@ -25,7 +25,7 @@ bundle exec jekyll build && npx pagefind --site _site && npx serve _site
 | `index.html`, `eventstore.md`, `eventmodeling.md`, `releases.html`, `search.html` | the home page, the two library pages, releases and support, search |
 | `_docs/<library>/<tutorials\|how-to\|reference\|concepts>/<slug>.md` | the documentation pages, served at `/<library>/<kind>/<slug>/` |
 | `_docs/start`, `_docs/concepts`, `_docs/releases`, `_docs/project` | pages about both libraries or the project |
-| `_data/releases.yml` | every release, its date, status and summary: the one place a release is entered |
+| `_data/releases.yml` | every release, its date, status and summary, and `notes: file` where its line keeps a `RELEASE-NOTES.md`: the one place a release is entered |
 | `_data/libraries.yml`, `decisions.yml`, `opensource.yml` | the text of the library pages and the home page |
 | `_data/kinds.yml`, `sections.yml` | the four kinds of documentation and the site sections, with their icons |
 | `_layouts`, `_includes`, `assets/css`, `assets/js`, `assets/img` | the theme |

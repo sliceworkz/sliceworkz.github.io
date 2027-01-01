@@ -1,5 +1,8 @@
 # The one place a release is entered. The home page, both library pages and the releases page read it.
 # Policy: the latest release and the release before it are supported; older ones have reached end of life.
+# notes: file, on a release whose line keeps a RELEASE-NOTES.md (every line cut since the release notes are written
+# at the release), links it to that file on release/X.Y, which holds the notes of every patch of the line; without
+# it, a release links to its GitHub release.
 
 eventstore:
   - version: 0.16.0
